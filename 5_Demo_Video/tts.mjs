@@ -1,6 +1,7 @@
 // 내레이션 TTS 생성 (macOS 내장 음성, 무료·오프라인)
 //   node tts.mjs [음성이름] [말하기속도]     예) node tts.mjs Yuna 160
 //   v2 영상(최종 prototype): VERSION=v2 node tts.mjs → narration_v2.json · out/tts_v2/
+//   v3 영상(IR 발표용 압축 시연): VERSION=v3 node tts.mjs → narration_v3.json · out/tts_v3/
 // 결과: out/tts/<자막ID>.wav (자막 1줄당 1개), out/tts/durations.json (길이 → record.mjs 가 다음 자막까지 기다림)
 // 더 자연스러운 음성: 시스템 설정 → 손쉬운 사용 → 음성 콘텐츠 → 시스템 음성 → 음성 관리 → 한국어 "유나(프리미엄)" 다운로드 후
 //   node tts.mjs "Yuna (Premium)"  처럼 이름을 지정 (설치된 이름은 `say -v '?' | grep ko_KR` 로 확인)
@@ -15,7 +16,7 @@ if (process.platform !== 'darwin') {
   process.exit(1);
 }
 const here = fileURLToPath(new URL('./', import.meta.url));
-const V = process.env.VERSION === 'v2' ? 'v2' : 'v1';
+const V = ['v2', 'v3'].includes(process.env.VERSION) ? process.env.VERSION : 'v1';
 const SUF = V === 'v1' ? '' : `_${V}`;
 const units = speechUnits(JSON.parse(readFileSync(join(here, `narration${SUF}.json`), 'utf8')));
 const voices = execFileSync('say', ['-v', '?'], { encoding: 'utf8' });

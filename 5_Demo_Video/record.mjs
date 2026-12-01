@@ -3,6 +3,7 @@
 //   실행: npm run record   (환경 변수 APP_URL 기본 https://parkdaegi.pages.dev — 로컬은 http://127.0.0.1:8787 등)
 //   결과: out/박대기_시연영상.mp4 (무음), out/박대기_시연영상_TTS.mp4 (내레이션), out/timeline.json, out/spoken.json, 대본.md
 //   v2 (최종 prototype 기능): VERSION=v2 npm run record → narration_v2.json · out/tts_v2 · out/박대기_시연영상_v2(_TTS).mp4 · 대본_v2.md
+//   v3 (IR 발표 영상용 압축 시연, 타이틀·엔딩 없음): VERSION=v3 npm run record → out/박대기_시연영상_v3(_TTS).mp4 · 대본_v3.md
 // 실제 프로토타입을 Chrome 으로 조작하며 녹화한다. 누르는 위치는 빨간 링 + "👆 버튼명" + 물결로 표시.
 // 자막·타이틀·엔딩·QR 문구는 narration.json 에서 관리. 자막 1줄 = TTS 1문장이며, 다음 자막은 앞 문장이 끝난 뒤에 나온다.
 import { execFileSync } from 'node:child_process';
@@ -16,7 +17,7 @@ import { speechUnits } from './units.mjs';
 const APP = process.env.APP_URL ?? 'https://parkdaegi.pages.dev';
 const here = fileURLToPath(new URL('./', import.meta.url));
 const OUT = fileURLToPath(new URL('./out/', import.meta.url)); // 한글 경로 대응 (pathname 은 %인코딩됨)
-const V = process.env.VERSION === 'v2' ? 'v2' : 'v1';
+const V = ['v2', 'v3'].includes(process.env.VERSION) ? process.env.VERSION : 'v1';
 const SUF = V === 'v1' ? '' : `_${V}`; // v1 결과 파일명은 그대로
 const RAW = join(OUT, `raw${SUF}`);
 rmSync(RAW, { recursive: true, force: true });
@@ -40,8 +41,8 @@ const W = 1920;
 const H = 1080;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // 연출 속도: 장면 안의 멈춤·터치 표시 시간 배율 (PACE=1 이면 빠른 버전)
-const PACE = Number(process.env.PACE ?? 1.5);
-const GAP = Number(process.env.GAP ?? 0.7); // 한 문장이 끝난 뒤 다음 자막까지 쉬는 시간(초)
+const PACE = Number(process.env.PACE ?? (process.env.VERSION === 'v3' ? 1 : 1.5));
+const GAP = Number(process.env.GAP ?? (process.env.VERSION === 'v3' ? 0.45 : 0.7)); // 한 문장이 끝난 뒤 다음 자막까지 쉬는 시간(초)
 const pause = (ms) => sleep(ms * PACE);
 
 // 앱 로고 (src/components/TopNav.tsx 와 같은 모양)
@@ -351,8 +352,10 @@ await scene('S7');
 await pause(5000);
 await scene('END');
 endWall = Date.now() / 1000; // 마지막 정지 화면도 끝까지 유지
-} else {
+} else if (V === 'v2') {
   endWall = await runV2();
+} else {
+  endWall = await runV3();
 }
 
 // ───────── v2 시나리오 (최종 prototype — 피드백 대응 기능) ─────────
@@ -509,6 +512,123 @@ async function runV2() {
   await scene('S9');
   await pause(5000);
   await scene('END');
+  return Date.now() / 1000;
+}
+
+// ───────── v3 시나리오 (IR 발표 영상용 압축 시연 ≈ 80초) ─────────
+// 타이틀·엔딩 카드 없음(IR 슬라이드가 대신함). 로그인은 녹화 시작 전에 끝내 둔다.
+async function runV3() {
+  const hl = (f, finder, ms = 2600) =>
+    f.evaluate(({ finder, ms }) => {
+      const el = new Function('return ' + finder)()();
+      el?.scrollIntoView({ block: 'center' });
+      if (el) { el.style.outline = '5px solid #FF3B30'; el.style.outlineOffset = '3px'; el.style.borderRadius = '10px'; setTimeout(() => (el.style.outline = ''), ms); }
+    }, { finder: finder.toString(), ms });
+
+  await layout('hidden');
+  await C.evaluate(() => window.__find({ text: '로그인', exact: true }).click());
+  await sleep(1200);
+  await A.evaluate(() => window.__find({ text: '대행자로 로그인' }).click());
+  await sleep(1200);
+  await layout('singleC');
+  await sleep(900);
+  await startCapture();
+  await sleep(300);
+  t0 = Date.now();
+
+  // S1 홈: 시범 권역 배너 · 정책/제휴 배지
+  await scene('S1');
+  await cap('S1');
+  await point(C, { text: '우리 동네 오픈 알림 신청' }, '시범 권역 안내', 1300);
+  await hl(C, () => [...document.querySelectorAll('.badge')].find((e) => e.innerText.includes('조건부 허용')), 2400);
+  await pause(2200);
+
+  // S2 요청: 규칙 동의 · 안심 보상
+  await scene('S2');
+  await tap(C, { text: '성수 베이글 하우스' }, '매장 선택', 500);
+  await pause(900);
+  await tap(C, { text: '대행 요청하기', exact: true }, '대행 요청하기', 500);
+  await pause(800);
+  await cap('S2', 0);
+  await C.evaluate(() => window.__find({ tag: 'label', text: '현장 교대 규칙을 확인했고' }).scrollIntoView({ block: 'center' }));
+  await pause(1400);
+  await tap(C, { tag: 'label', text: '현장 교대 규칙을 확인했고' }, '규칙 동의', 700);
+  await pause(600);
+  await cap('S2', 1);
+  await hl(C, () => [...document.querySelectorAll('.small.muted')].find((e) => e.innerText.includes('안심 보상')), 3000);
+  await pause(1800);
+  await tap(C, { text: '결제 승인하고 요청하기' }, '결제 승인하고 요청하기', 600);
+  await pause(1200);
+
+  // S3 분할: 신뢰 단계 → 수락
+  await layout('split');
+  await pause(700);
+  await scene('S3');
+  await cap('S3', 0);
+  await hl(A, () => [...document.querySelectorAll('.card')].find((e) => e.innerText.includes('신뢰 단계')), 2600);
+  await pause(2000);
+  await tap(A, { text: '수락하기', exact: true }, '수락하기', 600);
+  await pause(1000);
+  await hl(C, () => [...document.querySelectorAll('.badge')].find((e) => e.innerText.includes('대행자') && /우수|인증|신규/.test(e.innerText)), 2400);
+  await pause(1200);
+
+  // S4 도착 인증
+  await scene('S4');
+  await cap('S4', 0);
+  await tap(A, { text: '현장 사진 찍기' }, '📷 현장 사진 찍기', 600);
+  await pause(600);
+  await tap(A, { text: '현장 도착 인증' }, '현장 도착 인증', 500);
+  await pause(1000);
+  await hl(C, () => [...document.querySelectorAll('.badge')].find((e) => e.innerText.includes('현장 도착 인증')), 2400);
+  await pause(1500);
+
+  // S5 현장 분쟁 신고 → 합류 → 완료
+  await scene('S5');
+  await cap('S5', 0);
+  await tap(A, { text: '현장 분쟁 신고' }, '⚠ 현장 분쟁 신고', 600);
+  await pause(800);
+  await tap(A, { text: '신고 접수', exact: true }, '신고 접수', 600);
+  await pause(1300);
+  await cap('S5', 1);
+  await tap(A, { text: '합류 준비 완료' }, '합류 준비 완료', 450);
+  await pause(1000);
+  await tap(A, { text: '입장 완료 처리' }, '입장 완료 처리', 400);
+  await pause(600);
+  await tap(C, { text: '합류·완료 확인' }, '합류·완료 확인', 400);
+  await pause(1300);
+
+  // S6 커뮤니티 (고객 화면 크게)
+  await layout('singleC');
+  await pause(600);
+  await scene('S6');
+  await cap('S6', 0);
+  await point(C, { text: '대행자에게 다시 요청' }, '같은 대행자에게 다시 요청', 1100);
+  await tap(C, { text: '커뮤니티에 득템' }, '커뮤니티에 자랑하기', 500);
+  await pause(800);
+  await C.fill('textarea', '성수 베이글 오픈런 대행 성공! 입장 직전에 합류해서 바로 들어갔어요 🥯');
+  await pause(600);
+  await tap(C, { text: '등록', exact: true }, '등록', 500);
+  await pause(1400);
+
+  // S7 운영자 중재
+  await A.evaluate(() => (location.hash = '#/admin/login'));
+  await pause(400);
+  await A.fill('input[type="password"]', 'demo');
+  await A.evaluate(() => window.__find({ text: '관리자 로그인', exact: true }).click());
+  await pause(700);
+  await A.evaluate(() => window.__find({ text: '분쟁 관리' })?.click());
+  await pause(400);
+  await layout('singleA');
+  await pause(700);
+  await scene('S7');
+  await cap('S7', 0);
+  await tap(A, { tag: 'tr', text: '#4821' }, '현장 분쟁 신고 선택', 500);
+  await pause(800);
+  await tap(A, { text: '확인 처리' }, '중재 완료 → 확인 처리', 700);
+  await pause(1600);
+  await scene('END');
+  await caption('');
+  await sleep(500);
   return Date.now() / 1000;
 }
 
