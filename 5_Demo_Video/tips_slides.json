@@ -6,7 +6,7 @@
     "pdf": "박대기_TIPS_발표슬라이드",
     "script": "TIPS_대본.md",
     "brandTag": "TIPS 기술창업기업 연구개발계획",
-    "team": "[팀명] · [대표자명]",
+    "team": "[팀명] · 대표 박보건",
     "demo_url": "https://parkdaegi.pages.dev",
     "survey_url": "https://docs.google.com/forms/d/e/1FAIpQLScWMUVm6zUge1mhgDZOk0juw1E8-wT4VE1yRTMdjZFOXrYMzQ/viewform?usp=dialog"
   },
@@ -542,20 +542,20 @@
       "title": "기다림의 시간을 돌려드리는 팀",
       "team": [
         {
-          "name": "[이름]",
-          "role": "[역할] · 대표 · 사업"
+          "name": "박보건",
+          "role": "팀장 · 대표 · 사업기획·IR"
         },
         {
-          "name": "[이름]",
-          "role": "[역할] · 개발"
+          "name": "문정민",
+          "role": "개발 · 서버·프론트엔드"
         },
         {
-          "name": "[이름]",
-          "role": "[역할] · 디자인"
+          "name": "노태준",
+          "role": "디자인 · UI/UX"
         },
         {
-          "name": "[이름]",
-          "role": "[역할] · 운영·마케팅"
+          "name": "권주현",
+          "role": "운영·마케팅 · 매장 제휴·커뮤니티"
         }
       ],
       "say": [
