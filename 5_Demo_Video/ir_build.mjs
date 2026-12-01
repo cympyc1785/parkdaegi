@@ -51,6 +51,22 @@ h1{font-size:56px;letter-spacing:-1.5px;margin:22px 0 0;line-height:1.25}
 .tbd{font-style:normal;font-size:.6em;vertical-align:middle;background:#FFF0E5;color:#E8590C;border:1.5px solid #FFC9A3;border-radius:8px;padding:1px 8px;margin:0 4px;font-weight:700;letter-spacing:0}
 .src{position:absolute;left:120px;right:120px;bottom:178px;font-size:19px;color:#8B95A1}
 .dark .src{color:rgba(255,255,255,.45)}
+.c4 .card{padding:50px 38px;min-height:380px}.c4 .card .big{font-size:64px}.c4 .card .lb{font-size:32px}.c4 .card .nt{font-size:25px}
+.shots{display:flex;gap:40px}
+.shots figure{margin:0}.shots img{width:100%;border-radius:16px;border:2px solid #E5EAF2;box-shadow:0 14px 40px rgba(15,23,42,.12);display:block}
+.shots figcaption{margin-top:18px;font-size:25px;color:#6B7684;line-height:1.5}.shots figcaption b{display:block;font-size:31px;color:#191F28;margin-bottom:4px}
+.inv{display:flex;gap:60px;align-items:stretch}
+.ask{width:600px;flex-shrink:0;border-radius:28px;background:#0F172A;color:#fff;padding:48px 46px}
+.ask .al{font-size:28px;color:#9CC3FF;font-weight:700}.ask .av{font-size:96px;font-weight:800;letter-spacing:-2px;margin-top:8px;color:#60B4FF}
+.ask .ad{font-size:26px;opacity:.8;margin-top:8px;line-height:1.5}
+.ms{margin-top:34px;border-top:1px solid rgba(255,255,255,.14);padding-top:22px;display:flex;flex-direction:column;gap:16px}
+.mi{display:flex;justify-content:space-between;gap:20px;font-size:25px}.mi b{color:#9CC3FF;white-space:nowrap}.mi span{text-align:right}
+.use{flex:1}.use h3{font-size:36px;margin:6px 0 30px}
+.ub{display:flex;align-items:center;gap:26px;margin-bottom:30px}
+.ul{width:330px;flex-shrink:0}.ul b{display:block;font-size:31px}.ul span{display:block;font-size:22px;color:#6B7684;margin-top:4px}
+.ut{flex:1;height:30px;border-radius:15px;background:#EEF1F5;overflow:hidden}.uf{height:100%;border-radius:15px;background:linear-gradient(90deg,#7DB1FA,#3182F6)}
+.uv{width:150px;text-align:right}.uv b{display:block;font-size:34px;color:#3182F6}.uv span{font-size:22px;color:#6B7684}
+.s.nocap{padding-bottom:90px}.s.nocap .src{bottom:40px}
 .cap{position:absolute;left:0;right:0;bottom:0;height:150px;display:flex;align-items:center;justify-content:center;text-align:center;
      background:linear-gradient(rgba(15,23,42,0),rgba(15,23,42,.92) 38%);color:#fff;font-size:38px;font-weight:700;letter-spacing:-.5px;padding:0 120px;text-shadow:0 2px 8px rgba(0,0,0,.5)}
 /* cover / section / closing */
@@ -131,7 +147,19 @@ async function body(s, i, total) {
     case 'section':
       return { cls: 'dark section', html: `${head}${tag}<h1>${fx(s.title)}</h1><div class="sub">${fx(s.sub)}</div>` };
     case 'cards':
-      return { cls: '', html: `${head}${tag}<h1>${fx(s.title)}</h1><div class="cards">${s.cards.map((c) => `<div class="card"><div class="big">${fx(c.big)}</div><div class="lb">${fx(c.label)}</div><div class="nt">${fx(c.note)}</div></div>`).join('')}</div>` };
+      return { cls: '', html: `${head}${tag}<h1>${fx(s.title)}</h1><div class="cards${s.cards.length > 3 ? ' c4' : ''}" style="grid-template-columns:repeat(${s.cards.length},1fr)">${s.cards.map((c) => `<div class="card"><div class="big">${fx(c.big)}</div><div class="lb">${fx(c.label)}</div><div class="nt">${fx(c.note)}</div></div>`).join('')}</div>` };
+    case 'shots': {
+      const n = s.shots.length;
+      const w = Math.floor((1680 - 40 * (n - 1)) / n);
+      const imgs = s.shots.map((x) => `<figure style="width:${w}px"><img src="data:image/png;base64,${readFileSync(join(here, x.file)).toString('base64')}"><figcaption><b>${fx(x.t)}</b>${fx(x.d)}</figcaption></figure>`).join('');
+      return { cls: '', html: `${head}${tag}<h1>${fx(s.title)}</h1><div class="shots">${imgs}</div>` };
+    }
+    case 'invest': {
+      const max = Math.max(...s.usage.map((u) => u.pct));
+      const bars = s.usage.map((u) => `<div class="ub"><div class="ul"><b>${fx(u.t)}</b><span>${fx(u.d)}</span></div><div class="ut"><div class="uf" style="width:${(u.pct / max) * 100}%"></div></div><div class="uv"><b>${u.pct}%</b><span>${fx(u.amt)}</span></div></div>`).join('');
+      const ms = s.milestones.map((m) => `<div class="mi"><b>${fx(m.k)}</b><span>${fx(m.v)}</span></div>`).join('');
+      return { cls: '', html: `${head}${tag}<h1>${fx(s.title)}</h1><div class="inv"><div class="ask"><div class="al">${fx(s.ask.label)}</div><div class="av">${fx(s.ask.amount)}</div><div class="ad">${fx(s.ask.detail)}</div><div class="ms">${ms}</div></div><div class="use"><h3>투자금 사용처</h3>${bars}</div></div>` };
+    }
     case 'market': {
       const sz = [640, 450, 260];
       const bg = ['#E8F1FF', '#B9D4FB', '#3182F6'];
@@ -175,11 +203,13 @@ const render = async (b, capText, file) => {
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: file, clip: { x: 0, y: 0, width: W, height: H } });
 };
+const PDF_ONLY = M.video === false; // IR 발표 자료처럼 영상 없이 PDF·이미지만 만들 때
+if (PDF_ONLY) bodies.forEach((b) => (b.cls += ' nocap'));
 const shots = {}; // slide id → [png per sentence]
 for (const [k, s] of slides.entries()) {
   await render(bodies[k], '', join(IMG, `${String(k + 1).padStart(2, '0')}_${s.id}.png`));
   shots[s.id] = [];
-  for (const [j, line] of s.say.entries()) {
+  for (const [j, line] of (PDF_ONLY ? [] : s.say).entries()) {
     const f = join(SEG, `${s.id}_${j}.png`);
     await render(bodies[k], line, f);
     shots[s.id].push(f);
@@ -190,6 +220,17 @@ await page.setContent(`<style>${CSS}@page{size:${W}px ${H}px;margin:0}</style>${
 await page.evaluate(() => document.fonts.ready);
 await page.pdf({ path: join(OUT, `${M.pdf}.pdf`), width: `${W}px`, height: `${H}px`, printBackground: true });
 await browser.close();
+if (PDF_ONLY) {
+  rmSync(SEG, { recursive: true, force: true });
+  rmSync(TTS, { recursive: true, force: true });
+  if (M.copyTo) {
+    const dest = join(here, M.copyTo);
+    mkdirSync(dest, { recursive: true });
+    execFileSync('cp', [join(OUT, `${M.pdf}.pdf`), join(dest, `${M.pdf}.pdf`)]);
+  }
+  console.log(`saved out/${M.key}/${M.pdf}.pdf (${slides.length}장)${M.copyTo ? ` → ${M.copyTo}/` : ''}`);
+  process.exit(0);
+}
 
 // ───────── 2) 문장별 TTS → 슬라이드 구간 영상 ─────────
 const ff = (args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args]);

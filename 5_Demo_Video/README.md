@@ -65,3 +65,14 @@ node ir_build.mjs tips_slides.json   # → out/박대기_TIPS_발표영상.mp4 �
 ```
 
 문구·수치는 `tips_slides.json` 에서 고칩니다 (`[가정]` = 예시 수치). 인자 없이 `node ir_build.mjs` 는 IR 버전(`ir_slides.json`)을 만듭니다.
+
+## IR 발표 자료 PDF (영상 없음)
+
+`Reference/꼬북_Cycle2.pdf` 구성에 중간 발표 피드백 반영 장과 **투자요청액·사용처** 장을 더한 16장짜리 PDF입니다. 결과는 `6_IR/박대기_IR_발표자료.pdf` 로 복사됩니다.
+
+```bash
+node ir_shots.mjs            # 프로토타입 실제 화면 캡처 → out/ir_shots/ (화면이 바뀌었을 때만)
+node ir_build.mjs ir_deck.json
+```
+
+문구·수치는 `ir_deck.json` 에서 고칩니다 (`meta.video: false` 이면 TTS·영상 없이 PDF만 생성).
