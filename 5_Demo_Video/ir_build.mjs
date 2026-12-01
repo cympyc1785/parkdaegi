@@ -49,6 +49,8 @@ html,body{margin:0;background:#fff;font-family:'Apple SD Gothic Neo','Noto Sans 
 .tag{display:inline-block;margin-top:56px;padding:10px 26px;border-radius:999px;background:#E8F1FF;color:#3182F6;font-size:26px;font-weight:800}
 h1{font-size:56px;letter-spacing:-1.5px;margin:22px 0 0;line-height:1.25}
 .tbd{font-style:normal;font-size:.6em;vertical-align:middle;background:#FFF0E5;color:#E8590C;border:1.5px solid #FFC9A3;border-radius:8px;padding:1px 8px;margin:0 4px;font-weight:700;letter-spacing:0}
+.src{position:absolute;left:120px;right:120px;bottom:178px;font-size:19px;color:#8B95A1}
+.dark .src{color:rgba(255,255,255,.45)}
 .cap{position:absolute;left:0;right:0;bottom:0;height:150px;display:flex;align-items:center;justify-content:center;text-align:center;
      background:linear-gradient(rgba(15,23,42,0),rgba(15,23,42,.92) 38%);color:#fff;font-size:38px;font-weight:700;letter-spacing:-.5px;padding:0 120px;text-shadow:0 2px 8px rgba(0,0,0,.5)}
 /* cover / section / closing */
@@ -70,7 +72,7 @@ h1{font-size:56px;letter-spacing:-1.5px;margin:22px 0 0;line-height:1.25}
 .card .nt{font-size:30px;color:#6B7684;margin-top:20px;line-height:1.5}
 /* market */
 .mk{display:flex;align-items:center;gap:80px;margin-top:40px}
-.rings{position:relative;width:640px;height:640px;flex-shrink:0;transform:scale(.92);transform-origin:left center}
+.rings{position:relative;width:640px;height:640px;flex-shrink:0;transform:scale(.8);transform-origin:left center;margin:-64px 0 -64px}
 .rings div{position:absolute;border-radius:50%;left:50%;bottom:0;transform:translateX(-50%);display:flex;justify-content:center;padding-top:26px;font-weight:800;font-size:30px}
 .mk ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:34px}
 .mk li b{display:block;font-size:32px;color:#3182F6}.mk li span{display:block;font-size:52px;font-weight:800;margin-top:4px}.mk li p{margin:6px 0 0;font-size:30px;color:#6B7684}
@@ -162,7 +164,11 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 const slides = SRC.slides.filter((s) => s.type !== 'video');
 const bodies = [];
-for (const [k, s] of slides.entries()) bodies.push(await body(s, k + 1, slides.length));
+for (const [k, s] of slides.entries()) {
+  const b = await body(s, k + 1, slides.length);
+  if (s.src) b.html += `<div class="src">${fx(s.src)}</div>`; // 출처 각주
+  bodies.push(b);
+}
 const wrap = (b) => (/cover|section/.test(b.cls) ? b.html : b.html.replace('</h1>', '</h1><div class="bd">') + '</div>');
 const render = async (b, capText, file) => {
   await page.setContent(`<style>${CSS}</style><div class="s ${b.cls}">${wrap(b)}${capText ? `<div class="cap">${esc(capText)}</div>` : ''}</div>`);
