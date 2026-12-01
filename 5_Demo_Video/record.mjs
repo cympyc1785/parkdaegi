@@ -2,6 +2,7 @@
 //   준비: node tts.mjs (선택 — 자막 단위 내레이션 음성)
 //   실행: npm run record   (환경 변수 APP_URL 기본 https://parkdaegi.pages.dev — 로컬은 http://127.0.0.1:8787 등)
 //   결과: out/박대기_시연영상.mp4 (무음), out/박대기_시연영상_TTS.mp4 (내레이션), out/timeline.json, out/spoken.json, 대본.md
+//   v2 (최종 prototype 기능): VERSION=v2 npm run record → narration_v2.json · out/tts_v2 · out/박대기_시연영상_v2(_TTS).mp4 · 대본_v2.md
 // 실제 프로토타입을 Chrome 으로 조작하며 녹화한다. 누르는 위치는 빨간 링 + "👆 버튼명" + 물결로 표시.
 // 자막·타이틀·엔딩·QR 문구는 narration.json 에서 관리. 자막 1줄 = TTS 1문장이며, 다음 자막은 앞 문장이 끝난 뒤에 나온다.
 import { execFileSync } from 'node:child_process';
@@ -15,12 +16,15 @@ import { speechUnits } from './units.mjs';
 const APP = process.env.APP_URL ?? 'https://parkdaegi.pages.dev';
 const here = fileURLToPath(new URL('./', import.meta.url));
 const OUT = fileURLToPath(new URL('./out/', import.meta.url)); // 한글 경로 대응 (pathname 은 %인코딩됨)
-const RAW = join(OUT, 'raw');
+const V = process.env.VERSION === 'v2' ? 'v2' : 'v1';
+const SUF = V === 'v1' ? '' : `_${V}`; // v1 결과 파일명은 그대로
+const RAW = join(OUT, `raw${SUF}`);
 rmSync(RAW, { recursive: true, force: true });
 mkdirSync(RAW, { recursive: true });
 
-const NAR = JSON.parse(readFileSync(join(here, 'narration.json'), 'utf8'));
-const TTS_FILE = join(OUT, 'tts', 'durations.json');
+const NAR = JSON.parse(readFileSync(join(here, `narration${SUF}.json`), 'utf8'));
+const TTS_DIR = join(OUT, `tts${SUF}`);
+const TTS_FILE = join(TTS_DIR, 'durations.json');
 const TTS = existsSync(TTS_FILE) ? JSON.parse(readFileSync(TTS_FILE, 'utf8')) : null;
 const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
@@ -114,7 +118,7 @@ const FRAME_KIT = () => {
     const els = [...document.querySelectorAll(q.tag || 'button')].filter((e) => !e.disabled && e.offsetParent !== null);
     return els.find((e) => (q.exact ? e.innerText.trim() === q.text : e.innerText.includes(q.text)));
   };
-  window.__tap = async (q, label, holdMs) => {
+  window.__tap = async (q, label, holdMs, noClick) => {
     const el = window.__find(q);
     if (!el) throw new Error('not found: ' + JSON.stringify(q));
     el.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -140,7 +144,7 @@ const FRAME_KIT = () => {
     document.body.append(rip);
     ring.remove(); // 화면이 바뀌어도 표시가 남지 않도록 클릭 직전에 제거
     chip.remove();
-    el.click();
+    if (!noClick) el.click();
     setTimeout(() => rip.remove(), 700);
   };
 };
@@ -221,6 +225,8 @@ const caption = (main, sub = '') =>
   }, { main, sub });
 const card = (id, on) => page.evaluate(({ id, on }) => (document.getElementById(id).style.opacity = on ? '1' : '0'), { id, on });
 const tap = (f, q, label, hold = 650) => f.evaluate(({ q, label, hold }) => window.__tap(q, label, hold), { q, label, hold: hold * PACE });
+// 누르지 않고 위치만 표시 (v2: 다시 요청 버튼 등)
+const point = (f, q, label, hold = 1200) => f.evaluate(({ q, label, hold }) => window.__tap(q, label, hold, true), { q, label, hold: hold * PACE });
 const fastClick = (f, sel, n) =>
   f.evaluate(async ({ sel, n }) => {
     for (let i = 0; i < n; i++) {
@@ -255,6 +261,8 @@ const cap = async (id, i = 0) => {
   speak(`${id}-${i}`);
 };
 
+let endWall;
+if (V === 'v1') {
 // ── S0 타이틀 ──
 await layout('hidden');
 await card('title', true);
@@ -342,7 +350,167 @@ await card('end', true);
 await scene('S7');
 await pause(5000);
 await scene('END');
-const endWall = Date.now() / 1000; // 마지막 정지 화면도 끝까지 유지
+endWall = Date.now() / 1000; // 마지막 정지 화면도 끝까지 유지
+} else {
+  endWall = await runV2();
+}
+
+// ───────── v2 시나리오 (최종 prototype — 피드백 대응 기능) ─────────
+async function runV2() {
+  // S0 타이틀
+  await layout('hidden');
+  await card('title', true);
+  await startCapture();
+  await sleep(300);
+  t0 = Date.now();
+  await scene('S0');
+  await pause(4000);
+
+  // S1 고객 로그인 → 홈 (시범 권역 배너 · 정책/제휴 배지)
+  await card('title', false);
+  await layout('singleC');
+  await pause(700);
+  await scene('S1');
+  await tap(C, { text: '로그인', exact: true }, '로그인');
+  await A.evaluate(() => window.__find({ text: '대행자로 로그인' }).click()); // 숨긴 대행자 화면 (고객 뒤에)
+  await pause(1200);
+  await cap('S1');
+  await point(C, { text: '우리 동네 오픈 알림 신청' }, '시범 권역 안내', 1100);
+  await pause(1600);
+
+  // S2 매장 정책: 조건부 허용 매장 → 오픈 예정 매장
+  await scene('S2');
+  await cap('S2', 0);
+  await tap(C, { text: '연남 수제 도넛 공방' }, '조건부 허용 매장');
+  await pause(1300);
+  await C.evaluate(() => document.querySelector('.card-title')?.closest('.card')?.scrollIntoView({ block: 'center' }));
+  await pause(2600);
+  await C.evaluate(() => (location.hash = '#/c'));
+  await pause(900);
+  await cap('S2', 1);
+  await tap(C, { text: '성심당 본점' }, '오픈 예정 지역 매장');
+  await pause(1300);
+  await point(C, { text: '오픈 알림 신청' }, '오픈 알림 신청 (Mock)', 1200);
+  await pause(1500);
+
+  // S3 성수 베이글 하우스 요청: 현장 교대 규칙 동의 + 안심 보상
+  await C.evaluate(() => (location.hash = '#/c'));
+  await pause(800);
+  await scene('S3');
+  await tap(C, { text: '성수 베이글 하우스' }, '매장 선택');
+  await pause(1300);
+  await tap(C, { text: '대행 요청하기', exact: true }, '대행 요청하기');
+  await pause(1100);
+  await cap('S3', 0);
+  await C.evaluate(() => window.__find({ tag: 'label', text: '현장 교대 규칙을 확인했고' }).scrollIntoView({ block: 'center' }));
+  await pause(1800);
+  await tap(C, { tag: 'label', text: '현장 교대 규칙을 확인했고' }, '규칙 동의', 900);
+  await pause(1000);
+  await cap('S3', 1);
+  await C.evaluate(() => {
+    const el = [...document.querySelectorAll('.small.muted')].find((e) => e.innerText.includes('안심 보상'));
+    el?.scrollIntoView({ block: 'center' });
+    if (el) { el.style.outline = '4px solid #FF3B30'; el.style.borderRadius = '8px'; setTimeout(() => (el.style.outline = ''), 3500); }
+  });
+  await pause(2600);
+  await tap(C, { text: '결제 승인하고 요청하기' }, '결제 승인하고 요청하기', 800);
+  await pause(1800);
+
+  // S4 분할: 대행자 신뢰 배지 → 수락 → 고객 화면 신뢰 배지
+  await layout('split');
+  await pause(800);
+  await scene('S4');
+  await cap('S4', 0);
+  await A.evaluate(() => {
+    const el = [...document.querySelectorAll('.card')].find((e) => e.innerText.includes('신뢰 단계'));
+    if (el) { el.style.outline = '5px solid #FF3B30'; setTimeout(() => (el.style.outline = ''), 3000); }
+  });
+  await pause(2400);
+  await tap(A, { text: '수락하기', exact: true }, '수락하기', 800);
+  await pause(1500);
+  await cap('S4', 1);
+  await C.evaluate(() => {
+    const el = [...document.querySelectorAll('.badge')].find((e) => e.innerText.includes('대행자') && /우수|인증|신규/.test(e.innerText));
+    el?.scrollIntoView({ block: 'center' });
+    if (el) { el.style.outline = '4px solid #FF3B30'; setTimeout(() => (el.style.outline = ''), 3000); }
+  });
+  await pause(2400);
+
+  // S5 현장 사진·위치 → 도착 인증 → 고객 화면 '현장 도착 인증'
+  await scene('S5');
+  await cap('S5', 0);
+  await tap(A, { text: '현장 사진 찍기' }, '📷 현장 사진 찍기', 800);
+  await pause(1000);
+  await tap(A, { text: '현장 도착 인증' }, '현장 도착 인증', 650);
+  await pause(1500);
+  await C.evaluate(() => {
+    const el = [...document.querySelectorAll('.badge')].find((e) => e.innerText.includes('현장 도착 인증'));
+    el?.scrollIntoView({ block: 'center' });
+    if (el) { el.style.outline = '4px solid #FF3B30'; setTimeout(() => (el.style.outline = ''), 3000); }
+  });
+  await pause(2200);
+
+  // S6 현장 분쟁 신고 → READY → 양측 완료
+  await scene('S6');
+  await cap('S6', 0);
+  await tap(A, { text: '현장 분쟁 신고' }, '⚠ 현장 분쟁 신고', 700);
+  await pause(1200);
+  await tap(A, { text: '신고 접수', exact: true }, '신고 접수', 700);
+  await pause(2200);
+  await cap('S6', 1);
+  await tap(A, { text: '합류 준비 완료' }, '합류 준비 완료', 600);
+  await pause(1500);
+  await tap(A, { text: '입장 완료 처리' }, '입장 완료 처리', 500);
+  await pause(800);
+  await tap(C, { text: '합류·완료 확인' }, '합류·완료 확인', 500);
+  await pause(1800);
+
+  // S7 완료 → 다시 요청 · 커뮤니티 (고객 화면 크게)
+  await layout('singleC');
+  await pause(700);
+  await scene('S7');
+  await cap('S7', 0);
+  await tap(C, { sel: '[aria-label="5점"]' }, '별점', 400);
+  await tap(C, { text: '후기 등록', exact: true }, '후기 등록', 450);
+  await pause(900);
+  await point(C, { text: '대행자에게 다시 요청' }, '같은 대행자에게 다시 요청', 1600);
+  await pause(900);
+  await cap('S7', 1);
+  await tap(C, { text: '커뮤니티에 득템' }, '커뮤니티에 자랑하기', 700);
+  await pause(1100);
+  await C.fill('textarea', '성수 베이글 오픈런 대행 성공! 입장 직전에 합류해서 바로 들어갔어요 🥯');
+  await pause(900);
+  await tap(C, { text: '등록', exact: true }, '등록', 600);
+  await pause(1600);
+  await tap(C, { text: '이벤트', exact: true }, '이벤트', 500);
+  await pause(2200);
+
+  // S8 관리자: 현장 분쟁 확인 처리
+  await A.evaluate(() => (location.hash = '#/admin/login'));
+  await pause(500);
+  await A.fill('input[type="password"]', 'demo');
+  await A.evaluate(() => window.__find({ text: '관리자 로그인', exact: true }).click());
+  await pause(800);
+  await A.evaluate(() => window.__find({ text: '분쟁 관리' })?.click());
+  await pause(500);
+  await layout('singleA');
+  await pause(800);
+  await scene('S8');
+  await cap('S8', 0);
+  await tap(A, { tag: 'tr', text: '#4821' }, '현장 분쟁 신고 선택', 700);
+  await pause(1200);
+  await tap(A, { text: '확인 처리' }, '중재 완료 → 확인 처리', 900);
+  await pause(2400);
+
+  // S9 엔딩
+  await caption('');
+  await layout('hidden');
+  await card('end', true);
+  await scene('S9');
+  await pause(5000);
+  await scene('END');
+  return Date.now() / 1000;
+}
 
 // ───────── 프레임 → mp4 ─────────
 await cdp.send('Page.stopScreencast').catch(() => {});
@@ -359,21 +527,21 @@ for (let k = 0; k < total; k++) {
   while (j + 1 < frames.length && frames[j + 1].t <= tk) j++;
   linkSync(join(FRAMES, frames[j].file), join(SEQ, `${String(k).padStart(6, '0')}.jpg`));
 }
-const mp4 = join(OUT, '박대기_시연영상.mp4');
+const mp4 = join(OUT, `박대기_시연영상${SUF}.mp4`);
 execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', join(SEQ, '%06d.jpg'),
   '-vf', 'format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-movflags', '+faststart', mp4]);
-writeFileSync(join(OUT, 'timeline.json'), JSON.stringify(timeline, null, 2));
-writeFileSync(join(OUT, 'spoken.json'), JSON.stringify(spoken, null, 2));
+writeFileSync(join(OUT, `timeline${SUF}.json`), JSON.stringify(timeline, null, 2));
+writeFileSync(join(OUT, `spoken${SUF}.json`), JSON.stringify(spoken, null, 2));
 console.log(`saved ${mp4} (${frames.length} frames)`);
 
 // ───────── TTS 내레이션 합성본 (out/tts 가 있을 때) — 자막이 나온 시각에 그 문장 음성을 배치 ─────────
 const startOf = Object.fromEntries(timeline.map((t) => [t.id, t.start]));
 if (TTS) {
   const list = spoken.filter((u) => TTS.durations[u.id] !== undefined);
-  const inputs = list.flatMap((u) => ['-i', join(OUT, 'tts', `${u.id}.wav`)]);
+  const inputs = list.flatMap((u) => ['-i', join(TTS_DIR, `${u.id}.wav`)]);
   const delays = list.map((u, i) => `[${i + 1}:a]adelay=${Math.round(u.start * 1000 + 80)}:all=1[a${i}]`).join(';');
   const mix = `${delays};${list.map((_, i) => `[a${i}]`).join('')}amix=inputs=${list.length}:normalize=0,apad[aout]`;
-  const ttsMp4 = join(OUT, '박대기_시연영상_TTS.mp4');
+  const ttsMp4 = join(OUT, `박대기_시연영상${SUF}_TTS.mp4`);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, ...inputs, '-filter_complex', mix, '-map', '0:v', '-map', '[aout]',
     '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', ttsMp4]);
   console.log(`saved ${ttsMp4} (음성: ${TTS.voice}, 문장 ${list.length}개)`);
@@ -387,12 +555,12 @@ const rows = spoken.map((u, i) => {
   const end = TTS?.durations[u.id] ? u.start + TTS.durations[u.id] : spoken[i + 1]?.start ?? startOf.END;
   return `| **${fmt(u.start)} – ${fmt(end)}** | ${NAR.scenes[unit.scene].title} | ${unit.text} |`;
 });
-const scriptMd = `# 박대기 시연 영상 내레이션 대본 (${startOf.END.toFixed(1)}초)
+const scriptMd = `# 박대기 시연 영상${SUF ? ` ${V} (최종 prototype)` : ''} 내레이션 대본 (${startOf.END.toFixed(1)}초)
 
-> 이 파일은 \`npm run record\` 할 때 자동으로 다시 만들어집니다. 문구는 \`narration.json\` 에서 고치세요.
+> 이 파일은 \`${SUF ? `VERSION=${V} ` : ''}npm run record\` 할 때 자동으로 다시 만들어집니다. 문구는 \`narration${SUF}.json\` 에서 고치세요.
 
 - **자막 1줄 = 문장 1개**입니다. 각 문장은 그 자막이 화면에 나오는 순간 시작하고, 다음 자막은 앞 문장이 끝난 뒤에 나옵니다.
-- 영상: \`out/박대기_시연영상.mp4\` (무음) · \`out/박대기_시연영상_TTS.mp4\` (macOS ${TTS ? TTS.voice : '-'} 음성)
+- 영상: \`out/박대기_시연영상${SUF}.mp4\` (무음) · \`out/박대기_시연영상${SUF}_TTS.mp4\` (macOS ${TTS ? TTS.voice : '-'} 음성)
 - 직접 녹음할 때: 무음 영상을 보면서 **자막이 바뀔 때마다 해당 문장을 읽으면** 싱크가 맞습니다.
 
 | 시작 – 끝 (TTS 기준) | 장면 | 읽을 문장 (= 화면 자막) |
@@ -403,6 +571,6 @@ ${rows.join('\n')}
 
 ${spoken.map((u) => `> ${unitText[u.id].text}`).join('\n')}
 `;
-writeFileSync(join(here, '대본.md'), scriptMd);
+writeFileSync(join(here, `대본${SUF}.md`), scriptMd);
 rmSync(RAW, { recursive: true, force: true });
 console.table(timeline);

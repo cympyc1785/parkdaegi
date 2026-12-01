@@ -2,7 +2,7 @@
 
 | 파일 | 내용 |
 |---|---|
-| `narration.json` | **문구 원본** — 장면별 자막(= 내레이션 문장)·타이틀·엔딩·엔딩 QR 주소 (여기만 고치면 됨) |
+| `narration.json` · `narration_v2.json` | **문구 원본** (v1 · v2) — 장면별 자막(= 내레이션 문장)·타이틀·엔딩·엔딩 QR 주소 (여기만 고치면 됨) |
 | `record.mjs` | 자동 녹화 — 실제 프로토타입(기본 https://parkdaegi.pages.dev)을 Chrome 으로 조작하며 녹화, 누르는 위치 표시 |
 | `tts.mjs` | 자막 1줄당 내레이션 음성 생성 (macOS `say`, 기본 유나 · 속도 160) |
 | `units.mjs` | 자막 → 음성 문장 목록 (tts·record 공용) |
@@ -23,6 +23,16 @@ npm run record         # → out/ 에 무음·TTS 영상 + 대본.md  (로컬 �
 node qr.mjs https://parkdaegi.pages.dev 시연링크 "박대기 시연 체험하기"
 node qr.mjs "<구글폼 주소>" 피드백_설문 "박대기 시연 의견 설문"
 ```
+
+### v2 — 최종 prototype 기능 포함 (별도 영상)
+
+```bash
+VERSION=v2 node tts.mjs      # narration_v2.json → out/tts_v2/
+VERSION=v2 npm run record    # → out/박대기_시연영상_v2.mp4 · out/박대기_시연영상_v2_TTS.mp4 · 대본_v2.md
+```
+
+- 장면: 시범 권역·정책 배지 → 조건부 허용·오픈 예정 매장 → 현장 교대 규칙 동의·안심 보상 → 대행자 신뢰 단계·수락 → 현장 사진·도착 인증 → 현장 분쟁 신고 → 완료 → 같은 대행자 재요청·커뮤니티 → 관리자 현장 분쟁 확인 처리 → QR 엔딩 (약 2분 11초)
+- `VERSION` 을 빼면 기존 v1 영상(`narration.json`, `out/tts/`, `박대기_시연영상.mp4`)이 그대로 만들어집니다.
 
 - 자막 1줄 = 음성 1문장이며, 다음 자막은 앞 문장이 끝난 뒤(+0.7초)에 나옵니다 → 음성·자막 싱크가 항상 맞습니다.
 - 속도 조절: `PACE=2 npm run record` (장면 안 멈춤 배율, 기본 1.5), `GAP=1 npm run record` (문장 사이 쉬는 시간, 기본 0.7초).
