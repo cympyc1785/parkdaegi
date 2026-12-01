@@ -1,6 +1,7 @@
-// IR 발표 영상 만들기 (슬라이드 + TTS 내레이션 + 압축 시연 영상 → 4분 이내 mp4)
+// 발표 영상 만들기 — IR · TIPS 과제 발표 공용 (슬라이드 + TTS 내레이션 + 압축 시연 영상 → 4분 이내 mp4)
 //   준비: VERSION=v3 node tts.mjs && VERSION=v3 npm run record   (압축 시연 out/박대기_시연영상_v3_TTS.mp4)
-//   실행: node ir_build.mjs [음성] [속도]       예) node ir_build.mjs Yuna 160
+//   실행: node ir_build.mjs [슬라이드.json] [음성] [속도]   예) node ir_build.mjs tips_slides.json Yuna 160 (기본 ir_slides.json)
+//   TIPS 과제 발표: node ir_build.mjs tips_slides.json → out/박대기_TIPS_발표영상.mp4 · out/tips/ · TIPS_대본.md
 //   결과: out/박대기_IR_발표영상.mp4 · out/ir/박대기_IR_슬라이드.pdf · out/ir/slides/*.png · IR_대본.md
 // 문구·수치는 ir_slides.json 에서 고친다 ([가정] 표시는 예시 수치). macOS say + ffmpeg + Chrome 필요.
 import { execFileSync } from 'node:child_process';
@@ -11,21 +12,24 @@ import { chromium } from 'playwright-core';
 import QRCode from 'qrcode';
 
 const here = fileURLToPath(new URL('./', import.meta.url));
-const OUT = join(here, 'out', 'ir');
+const ARGS = process.argv.slice(2);
+const SLIDES_FILE = ARGS[0]?.endsWith('.json') ? ARGS.shift() : 'ir_slides.json';
+const SRC = JSON.parse(readFileSync(join(here, SLIDES_FILE), 'utf8'));
+const M = { key: 'ir', output: '박대기_IR_발표영상', pdf: '박대기_IR_슬라이드', script: 'IR_대본.md', ...SRC.meta };
+const OUT = join(here, 'out', M.key);
 const SEG = join(OUT, 'seg');
 const IMG = join(OUT, 'slides');
 const TTS = join(OUT, 'tts');
 rmSync(OUT, { recursive: true, force: true });
 [SEG, IMG, TTS].forEach((d) => mkdirSync(d, { recursive: true }));
 
-const SRC = JSON.parse(readFileSync(join(here, 'ir_slides.json'), 'utf8'));
 const W = 1920;
 const H = 1080;
-const VOICE = process.argv[2] ?? 'Yuna';
-const RATE = process.argv[3] ?? '160';
+const VOICE = ARGS[0] ?? 'Yuna';
+const RATE = ARGS[1] ?? '160';
 const LEAD = 0.35; // 자막이 뜬 뒤 말하기 시작까지
 const GAP = 0.45; // 문장 사이
-const TAIL = 0.7; // 슬라이드 마지막 문장 뒤
+const TAIL = 0.55; // 슬라이드 마지막 문장 뒤
 const esc = (t = '') => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 // [가정] 같은 표시는 주황 배지로
 const fx = (t = '') => esc(t).replace(/\[(가정|수정 필요|팀명|이름|역할)\]/g, '<em class="tbd">$1</em>').replace(/\n/g, '<br>');
@@ -59,6 +63,7 @@ h1{font-size:56px;letter-spacing:-1.5px;margin:22px 0 0;line-height:1.25}
 .section .sub{font-size:34px;opacity:.7;margin-top:24px}
 /* cards */
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:70px}
+.s h1{max-width:1680px}
 .card{border-radius:28px;background:#F7F9FC;border:2px solid #E5EAF2;padding:60px 50px;min-height:440px}
 .card .big{font-size:84px;font-weight:800;color:#3182F6;letter-spacing:-2px}
 .card .lb{font-size:40px;font-weight:800;margin-top:26px}
@@ -177,7 +182,7 @@ for (const [k, s] of slides.entries()) {
 // PDF (자막 없음, 편집·배포용)
 await page.setContent(`<style>${CSS}@page{size:${W}px ${H}px;margin:0}</style>${bodies.map((b) => `<div class="s ${b.cls}">${wrap(b)}</div>`).join('')}`);
 await page.evaluate(() => document.fonts.ready);
-await page.pdf({ path: join(OUT, '박대기_IR_슬라이드.pdf'), width: `${W}px`, height: `${H}px`, printBackground: true });
+await page.pdf({ path: join(OUT, `${M.pdf}.pdf`), width: `${W}px`, height: `${H}px`, printBackground: true });
 await browser.close();
 
 // ───────── 2) 문장별 TTS → 슬라이드 구간 영상 ─────────
@@ -222,16 +227,16 @@ function fmt(t) {
 // ───────── 3) 이어 붙이기 ─────────
 const list = join(SEG, 'list.txt');
 writeFileSync(list, parts.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'));
-const final = join(here, 'out', '박대기_IR_발표영상.mp4');
+const final = join(here, 'out', `${M.output}.mp4`);
 ff(['-f', 'concat', '-safe', '0', '-i', list, ...ENC, '-movflags', '+faststart', final]);
 const total = dur(final);
-writeFileSync(join(here, 'IR_대본.md'), `# 박대기 IR 발표 영상 대본 (${fmt(total)})
+writeFileSync(join(here, M.script), `# ${M.output} 대본 (${fmt(total)})
 
-> \`node ir_build.mjs\` 실행 시 자동 생성. 문구·수치는 \`ir_slides.json\`, 시연 부분은 \`narration_v3.json\` 에서 고칩니다. **[가정]** 은 예시 수치입니다.
+> \`node ir_build.mjs ${SLIDES_FILE}\` 실행 시 자동 생성. 문구·수치는 \`${SLIDES_FILE}\`, 시연 부분은 \`narration_v3.json\` 에서 고칩니다. **[가정]** 은 예시 수치입니다.
 
 | 시각 | 슬라이드 | 내레이션 (= 자막) |
 |---|---|---|
 ${script.join('\n')}
 `);
-console.log(`saved ${final} (${fmt(total)}) · slides ${slides.length} · PDF out/ir/박대기_IR_슬라이드.pdf`);
-if (total > 240) console.warn('⚠ 4분을 넘었습니다. ir_slides.json 의 문장을 줄이세요.');
+console.log(`saved ${final} (${fmt(total)}) · slides ${slides.length} · PDF out/${M.key}/${M.pdf}.pdf`);
+if (total > 240) console.warn(`⚠ 4분을 넘었습니다. ${SLIDES_FILE} 의 문장을 줄이세요.`);
