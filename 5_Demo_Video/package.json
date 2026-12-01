@@ -1,0 +1,13 @@
+{
+  "name": "parkdaegi-demo-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "record": "node record.mjs",
+    "tts": "node tts.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.48.2",
+    "qrcode": "1.5.4"
+  }
+}

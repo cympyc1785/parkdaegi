@@ -5,7 +5,7 @@ import type { DB, Payment, PaymentStatus, QueueRequest, RequestStatus, Store, St
 // Mock 초기 데이터. 화면 간 수치 불일치를 막기 위해 통계는 화면에서 이 데이터로부터 계산한다.
 // 데모 계정: 고객 customer@parkdaegi.kr / 대행자 agent@parkdaegi.kr / 관리자 admin@parkdaegi.kr (비밀번호 아무 값)
 
-export const DB_VERSION = 1;
+export const DB_VERSION = 3; // v2: 매장 데이터 교체 (가상 웨이팅 매장) · v3: 시간당 단가 ₩10,000, 성심당 추가
 
 export const DEMO_ACCOUNTS = {
   CUSTOMER: 'customer@parkdaegi.kr',
@@ -20,15 +20,15 @@ const users: User[] = [
   { user_id: 'c4', role: 'CUSTOMER', nickname: '최정우', contact: 'jungwoo@email.com', status: 'ACTIVE' },
   {
     user_id: 'a1', role: 'AGENT', nickname: '이준혁', contact: DEMO_ACCOUNTS.AGENT, status: 'ACTIVE',
-    agentProfile: { rating: 4.9, totalJobs: 127, successRate: 98, regions: ['강남구', '서초구'] },
+    agentProfile: { rating: 4.9, totalJobs: 127, successRate: 98, regions: ['성동구', '강남구'] },
   },
   {
     user_id: 'a2', role: 'AGENT', nickname: '박지훈', contact: 'jihoon@email.com', status: 'ACTIVE',
-    agentProfile: { rating: 4.6, totalJobs: 52, successRate: 95, regions: ['강남구'] },
+    agentProfile: { rating: 4.6, totalJobs: 52, successRate: 95, regions: ['강남구', '마포구'] },
   },
   {
     user_id: 'a3', role: 'AGENT', nickname: '박수진', contact: 'sujin@email.com', status: 'ACTIVE',
-    agentProfile: { rating: 4.8, totalJobs: 88, successRate: 97, regions: ['강남구', '송파구'] },
+    agentProfile: { rating: 4.8, totalJobs: 88, successRate: 97, regions: ['성동구', '송파구'] },
   },
   {
     user_id: 'a4', role: 'AGENT', nickname: '정유진', contact: 'yujin@email.com', status: 'ACTIVE',
@@ -45,22 +45,27 @@ const store = (s: Omit<Store, 'hours' | 'phone' | 'hourlyWait'> & Partial<Store>
   ...s,
 });
 
+// 시연용 매장 — 성심당 본점(s12)만 실존 매장(대전 대표 웨이팅 맛집), 나머지는 가상. 대기 정책·대기 시간은 모두 시연용 가정값이며
+// 실제 매장의 정책과 무관하다 (매장 상세에 안내 문구 표시).
+// 배달·원격 웨이팅으로 해결되는 일반 체인점은 제외하고, 현장 대기가 1시간 안팎 이상인 오픈런·웨이팅 맛집·한정판 팝업·
+// 소아과 오픈런·테마파크 위주로 구성. 결제 금액은 예상 대기 기준 추천 시간(recommendedHours)으로 표시한다.
 export const stores: Store[] = [
-  store({ store_id: 's1', name: '스타벅스 강남점', address: '서울 강남구 강남대로 390', district: '강남구', category: 'CAFE', queue_policy: 'ALLOWED', rating: 4.8, reviewCount: 234, waitMinutes: 45, queueCount: 18, gradient: 'linear-gradient(135deg,#667eea,#764ba2)', badge: '🔥 인기', hours: '07:00 – 22:00 (연중무휴)', phone: '02-1234-5678' }),
-  store({ store_id: 's2', name: '맥도날드 강남역점', address: '서울 강남구 강남대로 305', district: '강남구', category: 'FOOD', queue_policy: 'ALLOWED', rating: 4.5, reviewCount: 89, waitMinutes: 20, queueCount: 8, gradient: 'linear-gradient(135deg,#f6d365,#fda085)' }),
-  store({ store_id: 's3', name: '롯데월드 자이로스핀', address: '서울 송파구 올림픽로 240', district: '송파구', category: 'PARK', queue_policy: 'ALLOWED', rating: 4.9, reviewCount: 512, waitMinutes: 120, queueCount: 64, gradient: 'linear-gradient(135deg,#4facfe,#00f2fe)', badge: '⏱ 핫플' }),
-  store({ store_id: 's4', name: '이디야 커피 역삼점', address: '서울 강남구 역삼로 175', district: '강남구', category: 'CAFE', queue_policy: 'ALLOWED', rating: 4.3, reviewCount: 67, waitMinutes: 15, queueCount: 6, gradient: 'linear-gradient(135deg,#43e97b,#38f9d7)' }),
-  store({ store_id: 's5', name: '봉피양 강남점', address: '서울 강남구 테헤란로 101', district: '강남구', category: 'FOOD', queue_policy: 'ALLOWED', rating: 4.7, reviewCount: 143, waitMinutes: 60, queueCount: 22, gradient: 'linear-gradient(135deg,#fa709a,#fee140)', badge: '신규' }),
-  store({ store_id: 's6', name: '헬리오 팝업 스토어', address: '서울 강남구 압구정로 421', district: '강남구', category: 'SHOPPING', queue_policy: 'NOT_ALLOWED', rating: 4.6, reviewCount: 88, waitMinutes: 90, queueCount: 40, gradient: 'linear-gradient(135deg,#a18cd1,#fbc2eb)' }),
-  store({ store_id: 's7', name: '오마카세 강남 본점', address: '서울 강남구 압구정로 154', district: '강남구', category: 'FOOD', queue_policy: 'ALLOWED', rating: 4.8, reviewCount: 61, waitMinutes: 80, queueCount: 12, gradient: 'linear-gradient(135deg,#ff9a9e,#fecfef)' }),
-  store({ store_id: 's8', name: '강남성심병원 외래', address: '서울 강남구 도산대로 180', district: '강남구', category: 'HOSPITAL', queue_policy: 'ALLOWED', rating: 4.4, reviewCount: 40, waitMinutes: 110, queueCount: 35, gradient: 'linear-gradient(135deg,#89f7fe,#66a6ff)' }),
-  store({ store_id: 's9', name: 'CGV 강남점', address: '서울 강남구 강남대로 438', district: '강남구', category: 'ETC', queue_policy: 'ALLOWED', rating: 4.2, reviewCount: 55, waitMinutes: 30, queueCount: 15, gradient: 'linear-gradient(135deg,#30cfd0,#330867)' }),
-  store({ store_id: 's10', name: '맥도날드 강남점', address: '서울 강남구 테헤란로 152', district: '강남구', category: 'FOOD', queue_policy: 'ALLOWED', rating: 4.1, reviewCount: 72, waitMinutes: 25, queueCount: 10, gradient: 'linear-gradient(135deg,#f6d365,#fda085)' }),
-  store({ store_id: 's11', name: '롯데월드 어드벤처', address: '서울 송파구 올림픽로 240', district: '송파구', category: 'PARK', queue_policy: 'ALLOWED', rating: 4.7, reviewCount: 301, waitMinutes: 70, queueCount: 50, gradient: 'linear-gradient(135deg,#4facfe,#00f2fe)' }),
+  store({ store_id: 's1', name: '성수 베이글 하우스', address: '서울 성동구 성수동 연무장길 (가상)', district: '성동구', category: 'CAFE', queue_policy: 'ALLOWED', rating: 4.8, reviewCount: 1240, waitMinutes: 50, queueCount: 28, gradient: 'linear-gradient(135deg,#f6d365,#fda085)', badge: '🔥 오픈런', hours: '08:00 – 18:00 (재료 소진 시 마감)', phone: '0507-0000-0001' }),
+  store({ store_id: 's2', name: '연남 수제 도넛 공방', address: '서울 마포구 연남동 (가상)', district: '마포구', category: 'CAFE', queue_policy: 'ALLOWED', rating: 4.7, reviewCount: 860, waitMinutes: 60, queueCount: 30, gradient: 'linear-gradient(135deg,#ff9a9e,#fecfef)', badge: '한정 수량', hours: '11:00 – 20:00' }),
+  store({ store_id: 's3', name: '잠실 어드벤처 파크 · 자이로 드롭', address: '서울 송파구 잠실동 (가상)', district: '송파구', category: 'PARK', queue_policy: 'ALLOWED', rating: 4.9, reviewCount: 5120, waitMinutes: 120, queueCount: 180, gradient: 'linear-gradient(135deg,#4facfe,#00f2fe)', badge: '⏱ 핫플', hours: '10:00 – 21:00' }),
+  store({ store_id: 's4', name: '안국 한옥 디저트 카페', address: '서울 종로구 안국동 (가상)', district: '종로구', category: 'CAFE', queue_policy: 'ALLOWED', rating: 4.6, reviewCount: 2310, waitMinutes: 70, queueCount: 35, gradient: 'linear-gradient(135deg,#a8edea,#fed6e3)' }),
+  store({ store_id: 's5', name: '을지로 노포 평양냉면', address: '서울 중구 을지로 (가상)', district: '중구', category: 'FOOD', queue_policy: 'ALLOWED', rating: 4.7, reviewCount: 1830, waitMinutes: 60, queueCount: 40, gradient: 'linear-gradient(135deg,#fa709a,#fee140)', badge: '웨이팅 맛집', hours: '11:00 – 21:00' }),
+  store({ store_id: 's6', name: '한남 명품 브랜드 팝업', address: '서울 용산구 한남동 (가상)', district: '용산구', category: 'SHOPPING', queue_policy: 'NOT_ALLOWED', rating: 4.5, reviewCount: 640, waitMinutes: 150, queueCount: 90, gradient: 'linear-gradient(135deg,#434343,#a18cd1)', hours: '11:00 – 20:00 (기간 한정)' }),
+  store({ store_id: 's7', name: '성수 캐릭터 굿즈 팝업', address: '서울 성동구 성수동 (가상)', district: '성동구', category: 'SHOPPING', queue_policy: 'ALLOWED', rating: 4.8, reviewCount: 920, waitMinutes: 180, queueCount: 120, gradient: 'linear-gradient(135deg,#a18cd1,#fbc2eb)', badge: '🎁 한정판', hours: '10:30 – 20:00 (11.20까지)' }),
+  store({ store_id: 's8', name: '도곡 튼튼소아청소년과', address: '서울 강남구 도곡동 (가상)', district: '강남구', category: 'HOSPITAL', queue_policy: 'ALLOWED', rating: 4.6, reviewCount: 410, waitMinutes: 110, queueCount: 45, gradient: 'linear-gradient(135deg,#89f7fe,#66a6ff)', badge: '오픈런', hours: '08:30 – 18:00 (접수 마감 17:00)' }),
+  store({ store_id: 's9', name: '홍대 돈코츠 라멘 본점', address: '서울 마포구 서교동 (가상)', district: '마포구', category: 'FOOD', queue_policy: 'ALLOWED', rating: 4.6, reviewCount: 1520, waitMinutes: 70, queueCount: 32, gradient: 'linear-gradient(135deg,#f093fb,#f5576c)' }),
+  store({ store_id: 's10', name: '망원 소금빵 베이커리', address: '서울 마포구 망원동 (가상)', district: '마포구', category: 'CAFE', queue_policy: 'ALLOWED', rating: 4.5, reviewCount: 780, waitMinutes: 55, queueCount: 26, gradient: 'linear-gradient(135deg,#f6d365,#fda085)', hours: '09:00 – 소진 시' }),
+  store({ store_id: 's12', name: '성심당 본점', address: '대전 중구 은행동', district: '대전 중구', category: 'CAFE', queue_policy: 'ALLOWED', rating: 4.9, reviewCount: 12800, waitMinutes: 80, queueCount: 70, gradient: 'linear-gradient(135deg,#c79081,#dfa579)', badge: '🥖 대전 명물', hours: '08:00 – 22:00 (시연용 정보)', phone: '(시연용 정보)' }),
+  store({ store_id: 's11', name: '용인 판타지 랜드 · 우든 코스터', address: '경기 용인시 처인구 (가상)', district: '경기 용인', category: 'PARK', queue_policy: 'ALLOWED', rating: 4.8, reviewCount: 4300, waitMinutes: 150, queueCount: 220, gradient: 'linear-gradient(135deg,#43e97b,#38f9d7)', hours: '10:00 – 22:00' }),
 ];
 
 /** 고객 홈 '인기 매장'에 노출되는 매장 (UI-02 시안 순서) */
-export const FEATURED_STORE_IDS = ['s1', 's2', 's3', 's4', 's5', 's6'];
+export const FEATURED_STORE_IDS = ['s12', 's1', 's7', 's3', 's8', 's5', 's6', 's9', 's2'];
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -95,11 +100,11 @@ const specs: SeedSpec[] = [
   { no: 4812, customer: 'c2', agent: 'a1', store: 's10', hours: 1, party: 2, createdAgo: 5 * DAY, desiredInDays: -5, desiredTime: '12:30', reach: 'COMPLETED', final: 'DISPUTED', queue: [14, 1], reportReason: '대행자와 연락이 30분간 되지 않았음' },
   { no: 4813, customer: 'c4', agent: 'a1', store: 's9', hours: 2, party: 2, createdAgo: 3 * DAY, desiredInDays: -3, desiredTime: '18:00', reach: 'MATCHED', final: 'CANCELLED' },
   { no: 4815, customer: 'c2', agent: 'a1', store: 's1', hours: 1, party: 2, createdAgo: 2 * DAY, desiredInDays: -2, desiredTime: '10:00', reach: 'COMPLETED', settled: true, queue: [16, 1] },
-  { no: 4816, customer: 'c3', agent: 'a1', store: 's8', hours: 3, party: 1, memo: '내과 접수 부탁', createdAgo: DAY, desiredInDays: -1, desiredTime: '09:00', reach: 'COMPLETED', queue: [30, 1] },
+  { no: 4816, customer: 'c3', agent: 'a1', store: 's8', hours: 3, party: 1, memo: '소아과 오픈런 접수 부탁 (아이 1명)', createdAgo: DAY, desiredInDays: -1, desiredTime: '09:00', reach: 'COMPLETED', queue: [30, 1] },
   // 다른 대행자 거래 — UI-11 관리자 모니터링
   { no: 4817, customer: 'c3', agent: 'a2', store: 's5', hours: 1, party: 2, createdAgo: 6 * HOUR, desiredInDays: 0, desiredTime: '11:30', reach: 'WAITING', final: 'FAILED', queue: [22, 15] },
   { no: 4818, customer: 'c4', agent: 'a4', store: 's11', hours: 1, party: 2, createdAgo: 5 * HOUR, desiredInDays: 0, desiredTime: '10:00', reach: 'COMPLETED', final: 'DISPUTED', queue: [40, 1], reportReason: '대행자가 잘못된 줄에 서 있었음' },
-  { no: 4819, customer: 'c3', agent: 'a2', store: 's8', hours: 3, party: 1, memo: '내과 접수 부탁', createdAgo: 3 * HOUR, desiredInDays: 3, desiredTime: '09:00', reach: 'MATCHED' },
+  { no: 4819, customer: 'c3', agent: 'a2', store: 's8', hours: 3, party: 1, memo: '소아과 오픈런 접수 부탁 (아이 1명)', createdAgo: 3 * HOUR, desiredInDays: 3, desiredTime: '09:00', reach: 'MATCHED' },
   { no: 4820, customer: 'c2', agent: 'a3', store: 's7', hours: 2, party: 4, createdAgo: 2 * HOUR, desiredInDays: 0, desiredTime: '12:00', reach: 'COMPLETED', settled: false, queue: [12, 1] },
   // 대행자 목록에 보이는 미매칭 요청 — UI-08
   { no: 4814, customer: 'c2', store: 's7', hours: 2, party: 4, createdAgo: 8 * MIN, desiredInDays: 4, desiredTime: '18:30', reach: 'REQUESTED' },

@@ -56,7 +56,7 @@ export function AdminDashboard() {
           </div>
         ))}
         <div className="grow" />
-        <button className="nav-link small" style={{ color: 'rgba(255,255,255,.5)', textAlign: 'left', padding: 10, marginBottom: 40 }} onClick={() => { logout(); nav('/login'); }}>
+        <button className="nav-link small" style={{ color: 'rgba(255,255,255,.5)', textAlign: 'left', padding: 10, marginBottom: 40 }} onClick={() => { logout(); nav('/admin/login'); }}>
           로그아웃
         </button>
       </aside>

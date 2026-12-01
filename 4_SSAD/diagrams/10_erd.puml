@@ -1,96 +1,99 @@
 @startuml 10_erd
 !include _style.iuml
-title 3.2 Object Model — 엔터티 관계 (ERD)
+title 3.2 Object Model — 엔터티 관계 (SQLite 스키마, server/storage.ts)
 hide circle
 skinparam linetype ortho
-entity User {
-  * user_id : string <<PK>>
+entity users {
+  * user_id : TEXT <<PK>>
   --
-  role : CUSTOMER | AGENT | ADMIN
-  nickname : string
-  contact : string
-  status : ACTIVE | SUSPENDED
-  agent_rating / total_jobs / success_rate
+  role : CUSTOMER | AGENT | ADMIN  <<CHECK>>
+  nickname
+  contact <<UNIQUE, NOCASE>>
+  status : ACTIVE | SUSPENDED  <<CHECK>>
+  agent_profile : JSON
 }
-entity Store {
-  * store_id : string <<PK>>
+entity stores {
+  * store_id <<PK>>
   --
-  name, address, district
-  category
-  queue_policy : ALLOWED | NOT_ALLOWED
-  wait_minutes (Mock)
+  name, address, district, category
+  queue_policy : ALLOWED | NOT_ALLOWED  <<CHECK>>
+  rating, review_count, wait_minutes (Mock)
 }
-entity QueueRequest {
-  * request_id : string <<PK>>
+entity queue_requests {
+  * request_id <<PK>>
   --
-  no : int
-  customer_id <<FK>>
-  store_id <<FK>>
-  desired_date, desired_time
-  max_hours : 1~4
+  no <<UNIQUE>>
+  customer_id <<FK users>>
+  store_id <<FK stores>>
+  desired_date, desired_time, max_hours (1~4)
   party_size, memo, payment_method
   reward, fee, total
-  status : RequestStatus
+  status <<CHECK 8개 상태>>
   queue_start_no, queue_no, eta_at
   agent_confirmed, customer_confirmed
-  dispute_resolution
-  created_at
+  dispute_resolution, created_at
 }
-entity Match {
+entity matches {
   * match_id <<PK>>
   --
-  request_id <<FK, UNIQUE>>
-  agent_id <<FK>>
+  request_id <<FK, UNIQUE>>  (요청당 1명, LR-03)
+  agent_id <<FK users>>
   accepted_at
 }
-entity StatusLog {
+entity status_logs {
   * log_id <<PK>>
   --
   request_id <<FK>>
   status, timestamp, note, actor
 }
-entity Payment {
+entity payments {
   * payment_id <<PK>>
   --
   request_id <<FK, UNIQUE>>
   amount
-  payment_status : PaymentStatus
-  settled : bool
+  payment_status <<CHECK 4개 상태>>
+  settled, history : JSON
 }
-entity PaymentHistory {
-  * id <<PK>>
-  --
-  payment_id <<FK>>
-  status, timestamp, note
-}
-entity Review {
+entity reviews {
   * review_id <<PK>>
   --
   request_id <<FK, UNIQUE>>
-  author_id <<FK>> / target_id <<FK>>
-  rating : 1~5, tags
+  author_id / target_id <<FK users>>
+  rating <<CHECK 1~5>>, tags
 }
-entity Report {
+entity reports {
   * report_id <<PK>>
   --
   request_id <<FK>>
-  author_id <<FK>> / target_id <<FK>>
+  author_id / target_id <<FK users>>
   reason
 }
-entity Notice {
+entity notices {
   * id <<PK>>
   --
   user_id <<FK>>, request_id <<FK>>
   text, at
 }
-User ||--o{ QueueRequest : 고객으로 요청
-Store ||--o{ QueueRequest
-QueueRequest ||--o| Match
-User ||--o{ Match : 대행자로 수락
-QueueRequest ||--|{ StatusLog
-QueueRequest ||--|| Payment
-Payment ||--|{ PaymentHistory
-QueueRequest ||--o| Review
-QueueRequest ||--o{ Report
-User ||--o{ Notice
+entity credentials #FFF8E1 {
+  * user_id <<PK, FK users>>
+  --
+  salt, hash (scrypt)
+}
+entity sessions #FFF8E1 {
+  * token <<PK>>
+  --
+  user_id <<FK users>>
+  expires (14일)
+}
+users ||--o{ queue_requests : 고객으로 요청
+stores ||--o{ queue_requests
+queue_requests ||--o| matches
+users ||--o{ matches : 대행자로 수락
+queue_requests ||--|{ status_logs
+queue_requests ||--|| payments
+queue_requests ||--o| reviews
+queue_requests ||--o{ reports
+users ||--o{ notices
+users ||--o| credentials
+users ||--o{ sessions
 @enduml

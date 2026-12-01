@@ -1,6 +1,6 @@
 @startuml 12_deploy_target
 !include _style.iuml
-title 3.5 Configuration — 목표 배포 구성 (제안)
+title 3.5 Configuration — 목표 배포 구성 (사용자 테스트·운영)
 node "사용자 PC\n(Chrome · Edge · Safari 최신)" as PC {
   artifact "React SPA\n(고객 / 대행자 / 관리자)" as SPA
 }
@@ -8,18 +8,18 @@ node "정적 호스팅 / CDN" as CDN {
   artifact "dist/ (Vite build)\nindex.html · assets/*.js · *.css" as Dist
 }
 node "API 서버 (컨테이너)" as API {
-  component "Backend API\nNode.js + TypeScript (제안)\nREST + WebSocket" as BE
-  component "스케줄러\n(FAILED 시간 초과, 주간 정산)" as Cron
+  component "Backend API\nNode.js 22.13+ · TypeScript (구현됨)\n/api/actions/:name + SSE" as BE
+  component "스케줄러 (미구현)\nFAILED 시간 초과 · 주간 정산" as Cron
 }
-database "DB 서버\nPostgreSQL (제안)" as PG
+database "DB\n현재 SQLite 파일 → 확장 시 PostgreSQL (제안)" as PG
 cloud "외부 서비스" {
   [결제 PG] as Ext1
   [지도 API] as Ext2
   [푸시/문자] as Ext3
 }
 PC --> CDN : HTTPS (정적 파일)
-SPA --> BE : HTTPS REST /api/*\nWSS 실시간 상태
-BE --> PG : TCP 5432
+SPA --> BE : HTTPS /api/*\nSSE 실시간 상태
+BE --> PG : 파일 I/O (SQLite) / TCP 5432 (PostgreSQL)
 Cron --> PG
 BE --> Ext1 : HTTPS
 BE --> Ext2 : HTTPS

@@ -64,7 +64,7 @@ export function Completion({ req }: { req: QueueRequest }) {
                 : `${store.name} 입장이 완료되었습니다.`}
             </div>
             <div className="row m-wrap m-center" style={{ gap: 40, marginTop: 18, rowGap: 14 }}>
-              <Stat label="총 대기 시간" value={waited === null ? '-' : `${waited}분`} />
+              <Stat label="총 대기 시간" value={waited === null ? '-' : waited < 1 ? '1분 미만' : `${waited}분`} />
               <Stat label="대행자" value={agent?.nickname ?? '-'} />
               <Stat label="매장" value={store.name} />
               <Stat label="완료 시각" value={doneAt ? fmtDateTime(doneAt) : '-'} />

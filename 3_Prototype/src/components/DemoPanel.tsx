@@ -12,8 +12,8 @@ import { PaymentBadge, StatusBadge } from './ui';
 const ROLES: { role: Role; label: string; email: string }[] = [
   { role: 'CUSTOMER', label: '고객 박대기', email: DEMO_ACCOUNTS.CUSTOMER },
   { role: 'AGENT', label: '대행자 이준혁', email: DEMO_ACCOUNTS.AGENT },
-  { role: 'ADMIN', label: '관리자', email: DEMO_ACCOUNTS.ADMIN },
 ];
+// 관리자는 시연 패널에서 제외 — 별도 주소 #/admin/login 으로만 접속
 
 /** 시연 보조 패널 — 실제 서비스 기능이 아님. 사용자 테스트 모드(DEMO_MODE=false)에서는 숨김 */
 export function DemoPanel() {

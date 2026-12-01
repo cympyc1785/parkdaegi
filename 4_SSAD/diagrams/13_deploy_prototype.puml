@@ -1,30 +1,44 @@
 @startuml 13_deploy_prototype
 !include _style.iuml
-title 3.5 Configuration — Prototype 배포 구성 (현재)
-node "개발/시연 PC (macOS)" as Dev {
-  node "Node.js 26 · npm" as Node {
-    component "Vite 5.4 dev server\nlocalhost:5173" as Vite
+title 3.5 Configuration — Prototype v0.2 실행 구성 (3가지)
+
+package "① 공개 시연 (현재 운영) — Cloudflare Pages" as P1 {
+  node "Cloudflare Pages CDN\nhttps://parkdaegi.pages.dev" as CF {
+    artifact "dist/ (npm run deploy)\nindex.html · assets/*" as D1
   }
-  node "브라우저 (Chrome)" as Br {
-    artifact "탭 A: 고객" as TA
-    artifact "탭 B: 대행자" as TB
-    artifact "탭 C: 관리자" as TC
-    database "localStorage\n'parkdaegi:db'" as LS
-    collections "sessionStorage\n(탭별 로그인)" as SS
+  node "방문자 브라우저 (PC·휴대폰)" as B1 {
+    artifact "React SPA\nlocal 모드" as S1
+    database "localStorage\n(방문자별 데이터)" as LS1
+  }
+  CF --> S1 : HTTPS 정적 파일
+  S1 --> LS1 : 읽기/쓰기 · 탭 간 storage 이벤트
+  note bottom of S1
+    /api/config 가 JSON 이 아니면
+    자동으로 local 모드 (서버 없음)
+  end note
+}
+
+package "② 사용자 테스트 서버 — npm start (Node.js 22.13+)" as P2 {
+  node "서버 (PC · VM · Render 등)" as SV {
+    component "server/index.ts\n정적 파일 + Backend API\nPORT 8787" as API
+    database "SQLite\nserver-data/parkdaegi.db\n(DB_FILE)" as DB
+  }
+  node "참가자 기기 여러 대" as B2 {
+    artifact "React SPA\nserver 모드" as S2
+  }
+  S2 --> API : HTTPS /api/auth · /api/actions/:name
+  API ..> S2 : SSE /api/events (변경 스냅샷)
+  API --> DB : 동작 1건 = 트랜잭션
+  note right of API
+    DEMO_MODE=false · INVITE_CODE
+    ADMIN_PASSWORD · DB_FILE
+  end note
+}
+
+package "③ 개발 · 임시 공유" as P3 {
+  node "개발 PC" as DEV {
+    component "npm run dev\nVite 5.4 + API 플러그인\nlocalhost:5173" as VITE
+    component "npm run share\n샌드박스 서버 + cloudflared\n<임의>.trycloudflare.com (매번 변경)" as SHARE
   }
 }
-node "정적 호스팅 (선택)\nGitHub Pages 등" as GH {
-  artifact "dist/ (npm run build)" as D
-}
-Vite --> TA : HTTP
-Vite --> TB
-Vite --> TC
-TA --> LS : 읽기/쓰기
-TB --> LS
-TC --> LS
-LS ..> TA : storage 이벤트\n(탭 간 실시간 동기화)
-LS ..> TB
-LS ..> TC
-TA --> SS
-D ..> Br : HTTPS (배포 시)
 @enduml

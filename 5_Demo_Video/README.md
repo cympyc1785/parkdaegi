@@ -1,0 +1,30 @@
+# 5_Demo_Video — 안내용 시연 영상
+
+| 파일 | 내용 |
+|---|---|
+| `narration.json` | **문구 원본** — 장면별 자막(= 내레이션 문장)·타이틀·엔딩·엔딩 QR 주소 (여기만 고치면 됨) |
+| `record.mjs` | 자동 녹화 — 실제 프로토타입(기본 https://parkdaegi.pages.dev)을 Chrome 으로 조작하며 녹화, 누르는 위치 표시 |
+| `tts.mjs` | 자막 1줄당 내레이션 음성 생성 (macOS `say`, 기본 유나 · 속도 160) |
+| `units.mjs` | 자막 → 음성 문장 목록 (tts·record 공용) |
+| `qr.mjs` | QR 이미지 생성 (`node qr.mjs <주소> <파일이름> "<제목>"`) |
+| `대본.md` | 문장별 시작·끝 시각이 들어간 대본 (녹화 시 자동 생성) |
+| `out/` | 결과물 (git 제외) — `박대기_시연영상.mp4`(무음) · `박대기_시연영상_TTS.mp4`(내레이션) · `qr/` · `tts/` |
+
+## 다시 만들기
+
+필요한 것: Google Chrome, Node.js 22.13+, ffmpeg (`brew install ffmpeg` / Windows `winget install Gyan.FFmpeg`)
+
+```bash
+cd 5_Demo_Video
+npm install            # 최초 1회 (playwright-core — 설치된 Chrome 사용, 브라우저 추가 다운로드 없음)
+node tts.mjs           # 내레이션 음성 (macOS 전용, 선택) — 음성 바꾸기: node tts.mjs "Yuna (Premium)" 160
+npm run record         # → out/ 에 무음·TTS 영상 + 대본.md  (로컬 서버로 녹화: APP_URL=http://127.0.0.1:8787 npm run record)
+
+node qr.mjs https://parkdaegi.pages.dev 시연링크 "박대기 시연 체험하기"
+node qr.mjs "<구글폼 주소>" 피드백_설문 "박대기 시연 의견 설문"
+```
+
+- 자막 1줄 = 음성 1문장이며, 다음 자막은 앞 문장이 끝난 뒤(+0.7초)에 나옵니다 → 음성·자막 싱크가 항상 맞습니다.
+- 속도 조절: `PACE=2 npm run record` (장면 안 멈춤 배율, 기본 1.5), `GAP=1 npm run record` (문장 사이 쉬는 시간, 기본 0.7초).
+- 더 자연스러운 음성: 시스템 설정 → 손쉬운 사용 → 음성 콘텐츠 → 시스템 음성 → 음성 관리에서 한국어 **유나(프리미엄)** 다운로드.
+- 녹화는 창 없이(headless) 약 1분 30초 걸리며, 매번 깨끗한 브라우저에서 시작하므로 결과가 같습니다 (요청 #4821, 성수 베이글 하우스 1시간 ₩11,000).

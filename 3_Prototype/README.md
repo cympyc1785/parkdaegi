@@ -1,7 +1,7 @@
 # 박대기 Working Prototype
 
 온디맨드 줄서기 대행 플랫폼 **박대기**의 클릭 가능한 프로토타입 (3단계 산출물).
-기준 문서: `1_SSRD/박대기_SSRD_v0.3.docx`, `4_SSAD/박대기_SSAD_v0.1.docx`, `2_UI_UX/박대기 UI UX 디자인 (Web) v3`.
+기준 문서: `1_SSRD/박대기_SSRD_v0.4.docx`, `4_SSAD/박대기_SSAD_v0.2.docx`, `2_UI_UX/박대기 UI UX 디자인 (Web) v3`.
 
 - 스택: **React 18 + Vite 5 + TypeScript** (제안 스택, SSRD PR-03)
 - **Backend API + SQLite DB 포함** (`server/`): 데이터 1벌을 서버가 SQLite(`server-data/parkdaegi.db`, Node 내장 — 별도 설치 없음)에 보관, 모든 기기·사용자에게 SSE로 실시간 반영 (LR-01), 동시 수락은 서버가 1명만 허용 (LR-03) → **여러 사람이 각자 기기로 사용자 테스트 가능**
@@ -27,7 +27,34 @@ Windows · macOS 명령은 같습니다. `npm run dev`/`test`/`build`/`preview` 
 | `npm test` | 도메인 규칙 단위 테스트 + Backend API 통합 테스트 (동시 수락·재시작 후 유지 등) |
 | `npm run build` | 타입 체크 + 화면 빌드(`dist/`) + 서버 빌드(`dist-server/`) |
 | `npm start` | **배포용 서버** — 화면 + API 를 한 포트로 제공 (http://localhost:8787) |
+| `npm run start:sandbox` | 화면만 제공 (API·DB 없음, 접속자별 독립 실행) — 시연 링크용 |
+| `npm run share` | 빌드 + 샌드박스 서버 + Cloudflare 임시 공개 주소 발급 (켤 때마다 주소 바뀜) |
+| `npm run deploy` | **고정 주소 https://parkdaegi.pages.dev 에 배포** |
 | `npm run preview` | 빌드 결과 로컬 확인 (API 포함) |
+
+## 고정 시연 주소 — https://parkdaegi.pages.dev
+
+Cloudflare Pages 에 화면(정적 파일)을 올려 두었습니다. **서버·PC를 켜 둘 필요 없이 24시간 접속**되고 주소가 바뀌지 않습니다. 접속자마다 자기 브라우저에서 따로 동작(local 모드)합니다.
+
+- 관리자: https://parkdaegi.pages.dev/#/admin/login
+- 수정 사항 반영: `npm run deploy` (빌드 → 같은 주소로 업로드, 약 30초). 처음 한 번 `npx wrangler login` 필요 (Cloudflare 계정: 프로젝트 이름 `parkdaegi`)
+- 배포마다 미리보기 주소(`https://<해시>.parkdaegi.pages.dev`)도 생기지만, 공유는 항상 `parkdaegi.pages.dev` 로 하면 됩니다.
+
+## (임시) 이 PC에서 시연 링크 열기 — `npm run share`
+
+```bash
+# 최초 1회: Cloudflare 터널 도구 설치
+brew install cloudflared                      # macOS
+winget install --id Cloudflare.cloudflared    # Windows (설치 후 터미널 새로 열기)
+
+cd 3_Prototype
+npm run share        # 빌드 → 샌드박스 서버 → https://xxxx.trycloudflare.com 주소 + QR 출력 (종료: Ctrl+C)
+```
+
+- **샌드박스 모드**로 실행됩니다 (`--sandbox`): API·DB 없이 화면만 제공하고, 접속자마다 자기 브라우저 안에서 따로 동작합니다.
+- 주소는 실행할 때마다 바뀌고, 이 PC와 창이 켜져 있는 동안만 접속됩니다. 평소에는 위의 고정 주소를 쓰세요.
+- 휴대폰은 터미널의 **QR 코드**를 찍으면 바로 접속됩니다. 폭 900px 미만에서는 모바일 화면으로 자동 전환되고, 탭을 다시 열면 최신 상태로 맞춰집니다.
+- 피드백은 Google Form 으로 받습니다.
 
 ## 데이터베이스 (SQLite)
 
@@ -93,9 +120,9 @@ DB_FILE=/data/parkdaegi.db    ← 영구 디스크 경로
 |---|---|---|
 | 고객 | `customer@parkdaegi.kr` | 박대기 |
 | 대행자 | `agent@parkdaegi.kr` | 이준혁 ★4.9 (127회) |
-| 관리자 | `admin@parkdaegi.kr` | |
+| 관리자 | `admin@parkdaegi.kr` | **별도 주소 `…/#/admin/login` 에서만 로그인** (공개 로그인 화면·시연 패널에는 없음). 비밀번호는 직접 입력 — 시연 모드는 아무 값, 서버 운영 시 `ADMIN_PASSWORD` |
 
-로그인 화면에서 역할 탭을 고르면 데모 계정이 자동으로 채워집니다. 좌측 하단 **🎬 시연 패널**에서 빠른 로그인, 다른 역할 새 탭 열기, 시간 초과(FAILED) 시뮬레이션, 데이터 초기화를 할 수 있습니다.
+로그인 화면에서 역할 탭(고객·대행자)을 고르면 데모 계정이 자동으로 채워집니다. 관리자 화면은 주소창에 `#/admin/login` 을 붙여 접속합니다 (예: `https://parkdaegi.pages.dev/#/admin/login`). 좌측 하단 **🎬 시연 패널**에서 고객·대행자 빠른 로그인, 새 탭 열기, 시간 초과(FAILED) 시뮬레이션, 데이터 초기화를 할 수 있습니다.
 
 ## 시연 시나리오 (공통 컨텍스트 9장 검증 시나리오)
 
@@ -103,7 +130,7 @@ DB_FILE=/data/parkdaegi.db    ← 영구 디스크 경로
 
 | # | 탭 | 동작 | 확인 포인트 |
 |---|---|---|---|
-| 1 | A | 로그인 → 스타벅스 강남점 → 최대 1시간 → 대행 요청하기 | UI-01→02→03, ₩16,500 계산 |
+| 1 | A | 로그인 → 성수 베이글 하우스(대기 약 50분) → 추천 1시간 → 대행 요청하기 | UI-01→02→03, ₩11,000 계산 |
 | 2 | A | 날짜·시간·인원 입력 → **결제 승인하고 요청하기** | UI-04 → UI-05, `REQUESTED` · `AUTHORIZED` |
 | 3 | B | 요청 목록에서 **수락하기** | UI-08 → UI-09, A 화면이 자동으로 `MATCHED` + 대행자 프로필 |
 | 4 | B | 순번 입력 → **현장 도착 인증** | `WAITING`, A가 UI-06으로 자동 전환 |
@@ -111,10 +138,10 @@ DB_FILE=/data/parkdaegi.db    ← 영구 디스크 경로
 | 6 | B | **합류 준비 완료 → READY** | A에 "입장 임박" 배너 |
 | 7 | B → A | B **입장 완료 처리**, A **합류·완료 확인** | 양측 확인 → `COMPLETED` · `CONFIRMED`, A가 UI-07로 |
 | 8 | A | 별점·태그 → **후기 등록** | B 정산(UI-10)에 건 추가, 후기 반영 |
-| 9 | 관리자 | 새 탭에서 관리자 로그인 → 거래 클릭 | UI-11 상태 분포·StatusLog·결제 이력 |
+| 9 | 관리자 | 새 탭에서 `#/admin/login` 접속 → 비밀번호 입력 후 로그인 → 거래 클릭 | UI-11 상태 분포·StatusLog·결제 이력 |
 | 10 | A → 관리자 | A **신고하기** → 관리자 **분쟁 관리**에서 확정/환불 | `DISPUTED` · `ON_HOLD` → `CONFIRMED`/`REFUNDED` |
 
-예외 흐름: 매칭 전 취소(→ `CANCELLED`·`REFUNDED`), 시연 패널의 시간 초과(→ `FAILED`·`REFUNDED`), 대행 불가 매장(헬리오 팝업 스토어, PR-07), 관리자 이용정지(로그인·수락 차단).
+예외 흐름: 매칭 전 취소(→ `CANCELLED`·`REFUNDED`), 시연 패널의 시간 초과(→ `FAILED`·`REFUNDED`), 대행 불가 매장(한남 명품 브랜드 팝업, PR-07), 관리자 이용정지(로그인·수락 차단).
 
 ## 구조
 
@@ -132,7 +159,7 @@ src/
 ├── domain/        비즈니스 규칙 (프레임워크 무관, 클라이언트·서버 공용, 테스트 대상)
 │   ├── types.ts         엔터티·상태 타입 (User, Store, QueueRequest, Match, StatusLog, Payment, Review, Report)
 │   ├── stateMachine.ts  요청·결제 상태 전이 규칙, 라벨
-│   ├── pricing.ts       고정가 계산 (₩15,000 × 시간 + 수수료 10%)
+│   ├── pricing.ts       고정가 계산 (₩10,000 × 시간 + 수수료 10%), 예상 대기 기준 추천 시간
 │   ├── actions.ts       유스케이스 (요청 생성, 수락, 도착, 갱신, 합류, 완료, 취소, 신고, 분쟁 처리 …)
 │   ├── registry.ts      유스케이스 목록 (= API 오퍼레이션 이름) — 화면은 commit('acceptRequest', …) 로 호출
 │   └── domain.test.ts

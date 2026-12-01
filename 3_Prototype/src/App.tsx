@@ -21,7 +21,7 @@ import { StoreDetail } from './screens/customer/StoreDetail';
 function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
   const db = useDB();
   const me = userOf(db, useSessionUserId() ?? undefined);
-  if (!me || me.status !== 'ACTIVE') return <Navigate to="/login" replace />;
+  if (!me || me.status !== 'ACTIVE') return <Navigate to={role === 'ADMIN' ? '/admin/login' : '/login'} replace />;
   if (me.role !== role) return <Navigate to={HOME_BY_ROLE[me.role]} replace />;
   return <>{children}</>;
 }
@@ -49,6 +49,7 @@ export function App() {
         <ConnectionBanner />
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/admin/login" element={<Login admin />} />
           {/* 고객 */}
           <Route path="/c" element={<RequireRole role="CUSTOMER"><CustomerHome /></RequireRole>} />
           <Route path="/c/stores/:storeId" element={<RequireRole role="CUSTOMER"><StoreDetail /></RequireRole>} />

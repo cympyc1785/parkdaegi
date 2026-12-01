@@ -10,6 +10,9 @@
     "prebuild": "node scripts/check-env.mjs",
     "build": "tsc -b && vite build && vite build --ssr server/index.ts",
     "start": "node dist-server/index.js",
+    "start:sandbox": "node dist-server/index.js --sandbox",
+    "share": "node scripts/share.mjs",
+    "deploy": "npm run build && npx wrangler@4.158.0 pages deploy dist --project-name parkdaegi --branch main --commit-dirty=true",
     "db": "node scripts/db.mjs",
     "prepreview": "node scripts/check-env.mjs",
     "preview": "vite preview",
@@ -28,6 +31,7 @@
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "@vitejs/plugin-react": "4.3.4",
+    "qrcode-terminal": "0.12.0",
     "typescript": "5.6.3",
     "vite": "5.4.11",
     "vitest": "2.1.8"

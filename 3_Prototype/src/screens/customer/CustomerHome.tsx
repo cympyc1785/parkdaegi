@@ -6,12 +6,12 @@ import { FEATURED_STORE_IDS } from '../../data/seed';
 import { activeRequestOf, paymentOf, storeOf } from '../../data/selectors';
 import { useSessionUserId } from '../../data/session';
 import { useDB } from '../../data/store';
-import { calcPrice, won } from '../../domain/pricing';
+import { calcPrice, recommendedHours, won } from '../../domain/pricing';
 import type { StoreCategory } from '../../domain/types';
 import { CATEGORY_ICON, CATEGORY_LABEL } from '../../lib/format';
 
 const CATS: (StoreCategory | 'ALL')[] = ['ALL', 'CAFE', 'FOOD', 'PARK', 'HOSPITAL', 'SHOPPING'];
-const DISTRICTS = ['강남구', '송파구', '서초구', '마포구'];
+const DISTRICTS = ['성동구', '마포구', '종로구', '중구', '용산구', '강남구', '송파구', '대전 중구'];
 type Sort = 'popular' | 'short' | 'near';
 
 /** UI-02 고객 홈 · FR-02 */
@@ -38,7 +38,6 @@ export function CustomerHome() {
     return s;
   }, [db.stores, q, cat, district, sort, filtering]);
 
-  const base = calcPrice(1).total;
 
   return (
     <>
@@ -96,7 +95,10 @@ export function CustomerHome() {
           )}
 
           <div className="between" style={{ marginBottom: 16 }}>
-            <h2 style={{ fontSize: 20 }}>{filtering ? `검색 결과 ${list.length}곳` : '인기 매장'}</h2>
+            <div>
+              <h2 style={{ fontSize: 20 }}>{filtering ? `검색 결과 ${list.length}곳` : '인기 웨이팅 매장'}</h2>
+              <div className="xs muted" style={{ marginTop: 2 }}>시연용 매장 정보(대기 정책·대기 시간은 가정값) · 금액은 예상 대기 기준 추천 시간의 결제액</div>
+            </div>
             <div className="row m-scroll-x">
               {(
                 [
@@ -143,7 +145,7 @@ export function CustomerHome() {
                         <span className="small">
                           <span style={{ color: 'var(--gold)' }}>★</span> <b>{s.rating}</b> <span className="muted-2">({s.reviewCount})</span>
                         </span>
-                        <span className="bold blue" style={{ fontSize: 13 }}>{blocked ? '-' : `${won(base)}~`}</span>
+                        <span className="bold blue" style={{ fontSize: 13 }}>{blocked ? '-' : `${won(calcPrice(recommendedHours(s.waitMinutes)).total)}`}</span>
                       </div>
                     </div>
                   </button>

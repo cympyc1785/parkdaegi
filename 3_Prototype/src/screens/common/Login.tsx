@@ -8,10 +8,10 @@ import { getConfig, getMode } from '../../data/store';
 import type { Role } from '../../domain/types';
 import { mockOnly, toast } from '../../lib/toast';
 
+// 공개 로그인 화면은 고객·대행자만. 관리자는 별도 주소(#/admin/login)로만 접속
 const TABS: { role: Role; label: string }[] = [
   { role: 'CUSTOMER', label: '고객' },
   { role: 'AGENT', label: '대행자' },
-  { role: 'ADMIN', label: '관리자' },
 ];
 
 const FEATURES = [
@@ -20,8 +20,8 @@ const FEATURES = [
   ['간편 결제', '요청 시 승인 · 완료 시 확정 (Mock)'],
 ];
 
-/** UI-01 로그인/회원가입 · FR-01 */
-export function Login() {
+/** UI-01 로그인/회원가입 · FR-01 — admin: 관리자 전용 로그인 페이지 (#/admin/login) */
+export function Login({ admin = false }: { admin?: boolean }) {
   const nav = useNavigate();
   const [params] = useSearchParams();
   const server = getMode() === 'server';
@@ -31,7 +31,7 @@ export function Login() {
   const canSignup = server && signupMode !== 'closed';
 
   const initial = (params.get('as')?.toUpperCase() as Role) || 'CUSTOMER';
-  const [role, setRole] = useState<Role>(TABS.some((t) => t.role === initial) ? initial : 'CUSTOMER');
+  const [role, setRole] = useState<Role>(admin ? 'ADMIN' : TABS.some((t) => t.role === initial) ? initial : 'CUSTOMER');
   const [view, setView] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
@@ -43,7 +43,11 @@ export function Login() {
 
   // 데모 편의: 역할 탭을 바꾸면 해당 데모 계정을 미리 채움
   useEffect(() => {
-    if (view === 'login' && demo) {
+    if (admin) {
+      // 관리자: 아이디만 채우고 비밀번호는 직접 입력 (시연 모드는 아무 값, 서버 운영 시 ADMIN_PASSWORD)
+      setEmail(demo ? DEMO_ACCOUNTS.ADMIN : '');
+      setPw('');
+    } else if (view === 'login' && demo) {
       setEmail(DEMO_ACCOUNTS[role]);
       setPw('demo');
     } else {
@@ -52,7 +56,7 @@ export function Login() {
     }
     setPw2('');
     setError('');
-  }, [role, view, demo]);
+  }, [role, view, demo, admin]);
 
   const isAdmin = role === 'ADMIN';
   const signingUp = view === 'signup';
@@ -121,18 +125,20 @@ export function Login() {
       <section className="grow center login-main" style={{ background: 'var(--bg)' }}>
         <form onSubmit={submit} className="col login-form" style={{ gap: 14 }}>
           <div>
-            <h1 style={{ fontSize: 26 }}>{signingUp ? (role === 'AGENT' ? '대행자 신청' : '회원가입') : '시작하기'}</h1>
+            <h1 style={{ fontSize: 26 }}>{admin ? '관리자 로그인' : signingUp ? (role === 'AGENT' ? '대행자 신청' : '회원가입') : '시작하기'}</h1>
             <p className="muted" style={{ fontSize: 14, marginTop: 6 }}>
-              {signingUp ? '정보를 입력하면 가입 후 바로 시작합니다' : '계정에 로그인하거나 새로 가입하세요'}
+              {admin ? '운영자 전용 페이지입니다' : signingUp ? '정보를 입력하면 가입 후 바로 시작합니다' : '계정에 로그인하거나 새로 가입하세요'}
             </p>
           </div>
-          <div className="seg" role="tablist">
-            {TABS.filter((t) => !signingUp || t.role !== 'ADMIN').map((t) => (
-              <button type="button" key={t.role} className={role === t.role ? 'on' : ''} onClick={() => setRole(t.role)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
+          {!admin && (
+            <div className="seg" role="tablist">
+              {TABS.map((t) => (
+                <button type="button" key={t.role} className={role === t.role ? 'on' : ''} onClick={() => setRole(t.role)}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
           {role === 'AGENT' && !signingUp && (
             <div className="card" style={{ padding: '12px 14px', boxShadow: 'none', background: '#EBF3FF' }}>
               <div className="bold small" style={{ color: 'var(--primary-dark)' }}>대행자 전용 로그인</div>
@@ -142,7 +148,7 @@ export function Login() {
           {isAdmin && (
             <div className="card" style={{ padding: '12px 14px', boxShadow: 'none', background: '#FFF3E0' }}>
               <div className="bold small" style={{ color: '#E65100' }}>관리자 전용 영역</div>
-              <div className="small muted">관리자 계정으로만 접근 가능합니다.</div>
+              <div className="small muted">관리자 계정으로만 접근 가능합니다.{demo ? ' (시연 모드: 비밀번호는 아무 값)' : ''}</div>
             </div>
           )}
           {signingUp && (
@@ -197,13 +203,18 @@ export function Login() {
               )}
             </p>
           )}
-          <div className="xs muted-2" style={{ textAlign: 'center', lineHeight: 1.6 }}>
+          {admin && (
+            <button type="button" className="nav-link small" style={{ textAlign: 'center' }} onClick={() => nav('/login')}>
+              ← 고객·대행자 로그인으로
+            </button>
+          )}
+          {!admin && <div className="xs muted-2" style={{ textAlign: 'center', lineHeight: 1.6 }}>
             {!server
               ? '간이 로그인 (서버 없음 · Mock) — 역할 탭을 고르면 데모 계정이 자동 입력됩니다'
               : demoMode
                 ? '시연 모드 — 데모 계정은 아무 비밀번호로 로그인됩니다 (역할 탭을 고르면 자동 입력)'
                 : '비밀번호는 안전하게 암호화되어 저장됩니다'}
-          </div>
+          </div>}
         </form>
       </section>
       <ScreenTag ui="UI-01" fr="FR-01" />

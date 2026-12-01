@@ -90,6 +90,9 @@ export async function initStore(): Promise<StoreMode> {
     mode = 'local';
     db = loadLocal();
     window.addEventListener('storage', onStorage);
+    // 모바일 브라우저는 뒤에 있는 탭을 멈춰 storage 이벤트를 놓칠 수 있음 → 다시 보일 때 최신 데이터로 맞춤
+    document.addEventListener('visibilitychange', resyncLocal);
+    window.addEventListener('pageshow', resyncLocal);
   }
   return mode;
 }
@@ -267,6 +270,19 @@ function saveLocal(next: DB) {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     /* 저장 불가(시크릿 모드 등) → 메모리로만 동작 */
+  }
+}
+
+function resyncLocal() {
+  if (mode !== 'local' || document.visibilityState === 'hidden') return;
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw && raw !== JSON.stringify(db)) {
+      db = loadLocal();
+      emit();
+    }
+  } catch {
+    /* noop */
   }
 }
 

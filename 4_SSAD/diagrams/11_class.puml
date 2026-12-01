@@ -90,13 +90,18 @@ package "Domain Core" {
     +paymentEffect(to) : PaymentStatus
   }
   class Pricing <<pricing.ts>> {
-    +HOURLY_RATE = 15000
+    +HOURLY_RATE = 10000
     +FEE_RATE = 0.1
     +calcPrice(hours) : Price
+    +recommendedHours(waitMinutes) : int
+  }
+  class Registry <<registry.ts>> {
+    +ACTIONS : 유스케이스 13개
+    +runAction(db, name, args, now)
   }
 }
 
-package "Services (src/domain/actions.ts → Backend API)" {
+package "Services (src/domain/actions.ts — 클라이언트·서버 공용)" {
   class RequestMatchingService <<C-12>> {
     +createRequest(input)
     +acceptRequest(requestId, agentId)
@@ -136,6 +141,54 @@ QueueRequest "1" *-- "1" Payment
 QueueRequest "1" -- "0..1" Review
 QueueRequest "1" -- "*" Report
 
+package "Server (server/*)" {
+  class ApiServer <<app.ts · C-19>> {
+    -db : DB
+    -clients : SSE 연결
+    +handle(req, res)
+    -requireUser(token) : User
+    -commitChange(next)  // 저장 → rev++ → SSE 전송
+    -viewFor(me) : DB    // 관리자 외 연락처 숨김
+  }
+  class Permissions <<permissions.ts>> {
+    +RULES[name](me, args, demoMode)
+    // 역할 확인 + 본인 확인
+  }
+  class AuthStore <<auth.ts · C-10>> {
+    +checkPassword(userId, pw)
+    +setPassword(userId, pw)  // scrypt
+    +createSession(userId) : token
+    +resolve(token) : userId
+  }
+  class RateLimiter <<auth.ts>> {
+    +blocked(ip) : bool  // 10분 10회
+  }
+  class Storage <<storage.ts · C-20>> {
+    +loadDB() : DB
+    +saveDB(db)  // 트랜잭션
+    +auth : credentials · sessions
+    +importLegacy()
+  }
+}
+package "Client data (src/data/*)" {
+  class ClientStore <<store.ts>> {
+    -mode : server | local
+    +initStore() : mode
+    +commit(name, ...args)  // 낙관적 반영 → 서버 확정
+    +useDB() : DB
+  }
+}
+ApiServer ..> Permissions
+ApiServer ..> AuthStore
+ApiServer ..> RateLimiter
+ApiServer ..> Storage
+ApiServer ..> Registry
+ClientStore ..> Registry
+ClientStore ..> ApiServer : HTTPS · SSE
+Registry ..> RequestMatchingService
+Registry ..> QueueStatusService
+Registry ..> ReviewReportService
+Registry ..> AdminService
 RequestMatchingService ..> Pricing
 RequestMatchingService ..> StateMachine
 QueueStatusService ..> StateMachine

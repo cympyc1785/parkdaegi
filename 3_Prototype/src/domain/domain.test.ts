@@ -24,10 +24,10 @@ const req = (db: DB, id: string) => db.requests.find((r) => r.request_id === id)
 const input = { customerId: 'c1', storeId: 's1', date: '2026-11-05', time: '10:00', hours: 1, party: 2, memo: '창가 자리 선호', method: 'KAKAOPAY' as const };
 
 describe('pricing (FR-03 고정가)', () => {
-  it('1시간 = 15,000 + 1,500 = 16,500', () => {
-    expect(calcPrice(1)).toEqual({ hours: 1, reward: 15000, fee: 1500, total: 16500 });
+  it('1시간 = 10,000 + 1,000 = 11,000', () => {
+    expect(calcPrice(1)).toEqual({ hours: 1, reward: 10000, fee: 1000, total: 11000 });
   });
-  it('3시간 = 45,000 + 4,500 = 49,500', () => expect(calcPrice(3).total).toBe(49500));
+  it('3시간 = 30,000 + 3,000 = 33,000', () => expect(calcPrice(3).total).toBe(33000));
   it('범위 밖 시간은 거부', () => expect(() => calcPrice(5)).toThrow());
 });
 
@@ -36,7 +36,7 @@ describe('검증 시나리오 (공통 컨텍스트 9장 / LR-01)', () => {
     const db = createSeed(T);
     const r = createRequest(db, input, T);
     expect(r.status).toBe('REQUESTED');
-    expect(r.total).toBe(16500);
+    expect(r.total).toBe(11000);
     expect(pay(db, r.request_id).payment_status).toBe('AUTHORIZED');
 
     acceptRequest(db, r.request_id, 'a1', T + 1);

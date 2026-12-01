@@ -5,7 +5,7 @@ import { Mock, ScreenTag } from '../../components/ui';
 import { activeRequestOf } from '../../data/selectors';
 import { useSessionUserId } from '../../data/session';
 import { useDB } from '../../data/store';
-import { HOURLY_RATE, MAX_HOURS_OPTIONS, calcPrice, won } from '../../domain/pricing';
+import { HOURLY_RATE, MAX_HOURS_OPTIONS, calcPrice, recommendedHours, won } from '../../domain/pricing';
 import { CATEGORY_LABEL } from '../../lib/format';
 
 /** UI-03 매장 상세 · FR-02 (요청 작성 진입) */
@@ -14,8 +14,9 @@ export function StoreDetail() {
   const db = useDB();
   const nav = useNavigate();
   const me = useSessionUserId()!;
-  const [hours, setHours] = useState(1);
   const store = db.stores.find((s) => s.store_id === storeId);
+  // 기본값 = 예상 대기 기준 추천 시간 (대기보다 짧으면 시간 초과 FAILED 가능)
+  const [hours, setHours] = useState(() => recommendedHours(store?.waitMinutes ?? 60));
   if (!store) return <Navigate to="/c" replace />;
 
   const allowed = store.queue_policy === 'ALLOWED';
@@ -65,6 +66,7 @@ export function StoreDetail() {
                 이 매장은 대기 교대·대리 대기를 허용하지 않아 <b>대행 요청이 불가</b>합니다 (운영 전제 PR-07).
               </div>
             )}
+            <div className="xs muted" style={{ marginTop: 10 }}>※ 대기 정책·대기 시간은 시연용 가정값이며 실제 매장의 정책·현황과 무관합니다.</div>
           </div>
 
           <div className="card">
@@ -107,9 +109,14 @@ export function StoreDetail() {
               <div className="label" style={{ marginBottom: 8 }}>최대 대행 시간</div>
               <div className="grid-2">
                 {MAX_HOURS_OPTIONS.map((h) => (
-                  <button key={h} className={`opt${hours === h ? ' on' : ''}`} onClick={() => setHours(h)}>최대 {h}시간</button>
+                  <button key={h} className={`opt${hours === h ? ' on' : ''}`} onClick={() => setHours(h)}>
+                    최대 {h}시간{h === recommendedHours(store.waitMinutes) ? ' · 추천' : ''}
+                  </button>
                 ))}
               </div>
+              {hours * 60 < store.waitMinutes && (
+                <div className="xs orange" style={{ marginTop: 6 }}>예상 대기(약 {store.waitMinutes}분)보다 짧아 시간 초과로 종료될 수 있어요</div>
+              )}
             </div>
             <div>
               <div className="kv"><span>기본 대행비 ({won(HOURLY_RATE)} × {hours}시간)</span><span>{won(price.reward)}</span></div>

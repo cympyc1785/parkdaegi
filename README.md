@@ -6,18 +6,34 @@
 
 ```
 박대기/
-├── 1_SSRD/        요구사항 명세서 (SSRD v0.1 ~ v0.3)
+├── 1_SSRD/        요구사항 명세서 (SSRD v0.1 ~ v0.4)
 ├── 2_UI_UX/       UI/UX 디자인 시안 (HTML · PDF, v1 ~ v3)
 ├── 3_Prototype/   Working Prototype (React + Vite + TypeScript + Backend API)  → 3_Prototype/README.md
-├── 4_SSAD/        아키텍처 설계서 + PlantUML 다이어그램           → 4_SSAD/README.md
+├── 4_SSAD/        아키텍처 설계서 (v0.1 ~ v0.2) + PlantUML 다이어그램  → 4_SSAD/README.md
+├── 5_Demo_Video/  안내용 시연 영상 자동 녹화 · TTS · QR 도구  → 5_Demo_Video/README.md
+├── 시연링크_켜기_Windows.bat / 시연링크_켜기_Mac.command   이 PC에서 임시 시연 링크 켜기 (더블클릭)
 ├── Reference/     과제 샘플 (MBASE, KDATA 등)
 ├── _archive/      이전 버전 보관 (3_Prototype_v0.1_localStorage: 서버 추가 전 Prototype)
 └── 박대기_프로젝트_공통_컨텍스트.docx   4개 산출물 공통 기준서
 ```
 
-문서(SSRD, UI/UX, SSAD docx)는 Word나 브라우저로 바로 열면 됩니다. **실행 환경이 필요한 것은 `3_Prototype`(시연)과 `4_SSAD`(다이어그램·문서 재생성) 두 곳뿐입니다.**
+문서(SSRD, UI/UX, SSAD docx)는 Word나 브라우저로 바로 열면 됩니다. **실행 환경이 필요한 것은 `3_Prototype`(시연), `4_SSAD`(다이어그램·문서 재생성), `5_Demo_Video`(영상 재생성)뿐입니다.**
 
 ---
+
+## 시연 주소 (고정)
+
+**https://parkdaegi.pages.dev** — PC·휴대폰 브라우저로 언제든 접속 (서버 실행 불필요). 관리자: `https://parkdaegi.pages.dev/#/admin/login`
+프로토타입을 고친 뒤 반영: `cd 3_Prototype && npm run deploy`
+
+## (임시) 이 PC에서 시연 링크 켜기 (더블클릭)
+
+| PC | 실행 파일 |
+|---|---|
+| Windows | **`시연링크_켜기_Windows.bat`** 더블클릭 |
+| macOS | **`시연링크_켜기_Mac.command`** 더블클릭 (처음 한 번은 우클릭 → 열기) |
+
+Node.js 확인 → Cloudflare 터널 도구(`cloudflared`)가 없으면 설치 → 빌드 → **공개 주소 + QR 코드**가 창에 표시됩니다. 창을 닫으면 링크가 꺼지고, **다시 켜면 주소가 바뀝니다** (무료 임시 터널 방식). 평소에는 위의 고정 주소를 쓰고, 이 방법은 배포 전 변경 사항을 잠깐 보여줄 때만 쓰면 됩니다.
 
 ## 다른 PC에서 실행하기 (Windows · macOS 공통)
 
@@ -64,6 +80,7 @@ macOS는 `brew install node`, Windows는 nodejs.org 설치 파일(또는 `winget
 cd 3_Prototype
 npm run dev     # → http://localhost:5173  (최초 실행·다른 OS에서 옮겨온 경우 자동으로 npm ci 먼저 실행)
 npm test        # (선택) 도메인 규칙 11개 + Backend API·인증 13개 + SQLite 4개 테스트
+npm run deploy  # (선택) 고정 주소 parkdaegi.pages.dev 에 배포 — 처음 한 번 npx wrangler login
 ```
 
 명령은 macOS 터미널, Windows PowerShell·명령 프롬프트 모두 동일합니다.
@@ -86,7 +103,7 @@ npm test        # (선택) 도메인 규칙 11개 + Backend API·인증 13개 + 
 
 ### 4. (선택) SSAD 다이어그램·문서 다시 만들기
 
-다이어그램(`4_SSAD/diagrams/png`, `svg`)과 `박대기_SSAD_v0.1.docx`는 이미 만들어져 있으므로, **내용을 고칠 때만** 필요합니다.
+다이어그램(`4_SSAD/diagrams/png`, `svg`)과 `박대기_SSAD_v0.2.docx`는 이미 만들어져 있으므로, **내용을 고칠 때만** 필요합니다.
 
 | 항목 | 요구 사항 |
 |---|---|
@@ -102,7 +119,7 @@ cd 4_SSAD
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python build.py                      # 다이어그램(png·svg) + 박대기_SSAD_v0.1.docx
+python build.py                      # 다이어그램(png·svg) + 박대기_SSAD_v0.2.docx
 ```
 
 Windows (PowerShell):

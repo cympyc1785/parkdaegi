@@ -1,6 +1,7 @@
 # 박대기 SSAD
 
-- `박대기_SSAD_v0.1.docx` — 아키텍처 설계서 (목표 시스템 기준, Prototype 대응 포함)
+- `박대기_SSAD_v0.2.docx` — 아키텍처 설계서 (Prototype v0.2 구현 기준: Backend API·SQLite·SSE·인증, Cloudflare Pages 배포)
+- `박대기_SSAD_v0.1.docx` — 이전 버전 (11/02, Backend·DB 가 '제안' 단계일 때)
 - `diagrams/*.puml` — PlantUML 원본 13종, `diagrams/png`, `diagrams/svg` — 렌더링 결과
 - `build.py` — 전체 빌드 (다이어그램 렌더링 + docx 생성, Windows·macOS 공통)
 - `build_ssad.py` — docx 생성 스크립트

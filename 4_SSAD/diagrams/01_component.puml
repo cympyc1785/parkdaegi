@@ -1,18 +1,19 @@
 @startuml 01_component
 !include _style.iuml
-title 2.1 Component Diagram — 박대기 목표 시스템 (Prototype 대응: Appendix B)
+title 2.1 Component Diagram — 박대기 (Prototype v0.2 구현 · 대응표: Appendix B)
 top to bottom direction
 skinparam nodesep 30
 skinparam ranksep 50
 
-package "Web Frontend (React SPA · 데스크톱 웹)" as FE {
+package "Web Frontend (React SPA · 데스크톱 + 모바일 웹)" as FE {
   [C-01 고객 웹\nUI-01~07, 12] as C01
   [C-02 대행자 웹\nUI-08~10] as C02
   [C-03 관리자 웹\nUI-11] as C03
   [C-04 공통 UI · 세션\n인증 가드 · 상태 배지 · 알림 수신] as C04
 }
 
-package "Backend API (REST + WebSocket)" as BE {
+package "Backend API (Node.js http · /api/actions/:name + SSE)" as BE {
+  [C-19 API 게이트웨이\n세션 확인 · 권한 규칙 · 동작 실행] as C19
   [C-10 인증·사용자\nFR-01] as C10
   [C-11 매장\nFR-02] as C11
   [C-12 요청·매칭\nFR-03~05] as C12
@@ -24,7 +25,7 @@ package "Backend API (REST + WebSocket)" as BE {
   [C-18 도메인 코어\n상태 전이 규칙 · 고정가] as C18
 }
 
-database "C-20 Database\nUser · Store · QueueRequest · Match\nStatusLog · Payment · Review · Report" as DB
+database "C-20 Database (SQLite · node:sqlite)\nUser · Store · QueueRequest · Match · StatusLog\nPayment · Review · Report · Notice · Credential · Session" as DB
 
 cloud "외부 연동 (Prototype: Mock)" as EXT {
   [E-01 지도 API] as E01
@@ -36,8 +37,13 @@ cloud "외부 연동 (Prototype: Mock)" as EXT {
 C01 -down-> C04
 C02 -down-> C04
 C03 -down-> C04
-C04 -down-> BE : HTTPS / REST
-C15 .up.> C04 : WebSocket\n상태 변경 푸시
+C04 -down-> C19 : HTTPS · POST /api/actions/:name
+C19 -left-> C10 : 세션·권한
+C19 -down-> C12
+C19 -down-> C13
+C19 -down-> C16
+C19 -down-> C17
+C15 .up.> C04 : SSE /api/events\n상태 변경 스냅샷 푸시
 
 C12 -down-> C18
 C13 -down-> C18
@@ -48,7 +54,7 @@ C17 -down-> C14 : 분쟁 처리
 C17 -left-> C10 : 이용 정지
 C13 -down-> C15 : 상태 변경 알림
 
-BE -down-> DB : SQL (트랜잭션 · 행 잠금)
+BE -down-> DB : SQL (동작 1건 = 트랜잭션 1건)
 C11 ..> E01
 C14 ..> E02
 C15 ..> E03

@@ -1,6 +1,6 @@
 @startuml 03_seq_request_match
 !include _style.iuml
-title 2.2 Sequence ① 대행 요청 → 결제 승인 → 매칭 (FR-03, FR-04, FR-05)
+title 2.2 Sequence ① 대행 요청 → 결제 승인 → 매칭 (FR-03, FR-04, FR-05)\n(구현: POST /api/actions/:name, 실시간 반영 SSE /api/events)
 actor 고객 as Cu
 participant "C-01 고객 웹" as CW
 participant "C-12 요청·매칭" as RM
@@ -15,7 +15,7 @@ actor 대행자 as Ag
 Cu -> CW : 날짜·시간·최대 시간·인원 입력
 CW -> CW : 필수값 검증, 고정가 표시\n(₩15,000 × N + 10%)
 Cu -> CW : [결제 승인하고 요청하기]
-CW -> RM : POST /requests
+CW -> RM : POST /api/actions/createRequest
 RM -> Core : calcPrice(hours), 매장 queue_policy 확인
 alt 대행 불가 매장 또는 진행 중 요청 있음
   RM --> CW : 409 거부
@@ -30,8 +30,8 @@ else 정상
   Noti --> AW : 새 대행 요청
 end
 Ag -> AW : [수락하기]
-AW -> RM : POST /requests/{id}/accept
-RM -> DB : 요청 행 잠금 (SELECT … FOR UPDATE)
+AW -> RM : POST /api/actions/acceptRequest
+RM -> RM : 동작 순차 처리 (단일 프로세스)\n+ matches.request_id UNIQUE
 alt 이미 매칭됨 (LR-03)
   RM --> AW : 409 이미 매칭된 요청
 else REQUESTED
