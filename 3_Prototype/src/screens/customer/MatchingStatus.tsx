@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CustomerNav } from '../../components/RoleNav';
+import { AgentTrustBadges } from '../../components/trust';
 import { Avatar, FlowStepper, MapMock, Mock, Modal, PaymentBadge, ScreenTag, StatusBadge, Timeline } from '../../components/ui';
-import { agentOf, logsOf, paymentOf, storeOf } from '../../data/selectors';
+import { agentOf, logsOf, paymentOf, storeOf, userOf } from '../../data/selectors';
 import { useSessionUserId } from '../../data/session';
 import { commit, useDB } from '../../data/store';
 import { won } from '../../domain/pricing';
@@ -37,7 +38,11 @@ export function MatchingStatus({ req }: { req: QueueRequest }) {
                 {req.status === 'REQUESTED' && (
                   <>
                     <h2 style={{ fontSize: 24, margin: '14px 0 6px' }} className="pulse">대행자 매칭 중...</h2>
-                    <div style={{ color: 'rgba(255,255,255,.65)', fontSize: 14 }}>주변 대행자에게 요청을 전송하고 있어요. 수락되면 바로 알려드릴게요.</div>
+                    <div style={{ color: 'rgba(255,255,255,.65)', fontSize: 14 }}>
+                      {req.preferred_agent_id
+                        ? `지정한 ${userOf(db, req.preferred_agent_id)?.nickname ?? ''} 대행자에게만 요청을 보냈어요. 수락되면 바로 알려드릴게요.`
+                        : '본인인증을 마친 주변 대행자에게 요청을 전송하고 있어요. 수락되면 바로 알려드릴게요.'}
+                    </div>
                   </>
                 )}
                 {req.status === 'MATCHED' && agent && (
@@ -54,6 +59,12 @@ export function MatchingStatus({ req }: { req: QueueRequest }) {
                         <div className="small" style={{ color: 'rgba(255,255,255,.55)', marginTop: 4 }}>
                           대행 {agent.agentProfile?.totalJobs}회 완료 · {agent.agentProfile?.successRate}% 성공률
                         </div>
+                        <div style={{ marginTop: 8 }}>
+                          <AgentTrustBadges user={agent} onDark />
+                        </div>
+                        {req.arrival_proof && (
+                          <div className="small" style={{ marginTop: 8, color: '#9BE7B4' }}>📷 현장 도착 사진·위치 인증됨 <Mock /></div>
+                        )}
                       </div>
                       <button className="btn btn-sm btn-kakao" onClick={mockOnly('대행자 채팅')}>💬 채팅 <Mock /></button>
                     </div>

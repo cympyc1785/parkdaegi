@@ -10,6 +10,7 @@ import { AdminDashboard } from './screens/admin/AdminDashboard';
 import { AgentHome } from './screens/agent/AgentHome';
 import { AgentTask } from './screens/agent/AgentTask';
 import { Settlement } from './screens/agent/Settlement';
+import { Community } from './screens/common/Community';
 import { Login } from './screens/common/Login';
 import { CustomerHome } from './screens/customer/CustomerHome';
 import { GroupBuy } from './screens/customer/GroupBuy';
@@ -18,11 +19,12 @@ import { RequestTracker } from './screens/customer/RequestTracker';
 import { StoreDetail } from './screens/customer/StoreDetail';
 
 /** 역할별 접근 제어 (FR-01, IR-02) */
-function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
+function RequireRole({ role, children }: { role: Role | Role[]; children: ReactNode }) {
   const db = useDB();
   const me = userOf(db, useSessionUserId() ?? undefined);
-  if (!me || me.status !== 'ACTIVE') return <Navigate to={role === 'ADMIN' ? '/admin/login' : '/login'} replace />;
-  if (me.role !== role) return <Navigate to={HOME_BY_ROLE[me.role]} replace />;
+  const roles = Array.isArray(role) ? role : [role];
+  if (!me || me.status !== 'ACTIVE') return <Navigate to={roles.includes('ADMIN') ? '/admin/login' : '/login'} replace />;
+  if (!roles.includes(me.role)) return <Navigate to={HOME_BY_ROLE[me.role]} replace />;
   return <>{children}</>;
 }
 
@@ -48,8 +50,8 @@ export function App() {
       <div className="app">
         <ConnectionBanner />
         <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/admin/login" element={<Login admin />} />
+          <Route path="/login" element={<Login key="user" />} />
+          <Route path="/admin/login" element={<Login key="admin" admin />} />
           {/* 고객 */}
           <Route path="/c" element={<RequireRole role="CUSTOMER"><CustomerHome /></RequireRole>} />
           <Route path="/c/stores/:storeId" element={<RequireRole role="CUSTOMER"><StoreDetail /></RequireRole>} />
@@ -60,6 +62,8 @@ export function App() {
           <Route path="/a" element={<RequireRole role="AGENT"><AgentHome /></RequireRole>} />
           <Route path="/a/tasks/:requestId" element={<RequireRole role="AGENT"><AgentTask /></RequireRole>} />
           <Route path="/a/settlement" element={<RequireRole role="AGENT"><Settlement /></RequireRole>} />
+          {/* 커뮤니티 (고객·대행자 공용, 피드백 대응 D) */}
+          <Route path="/community" element={<RequireRole role={['CUSTOMER', 'AGENT']}><Community /></RequireRole>} />
           {/* 관리자 */}
           <Route path="/admin" element={<RequireRole role="ADMIN"><AdminDashboard /></RequireRole>} />
           <Route path="*" element={<Fallback />} />

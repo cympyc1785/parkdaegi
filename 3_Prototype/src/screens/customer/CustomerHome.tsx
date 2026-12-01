@@ -1,17 +1,21 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CustomerNav } from '../../components/RoleNav';
+import { StoreBadges } from '../../components/trust';
 import { PaymentBadge, ScreenTag, StatusBadge } from '../../components/ui';
 import { FEATURED_STORE_IDS } from '../../data/seed';
 import { activeRequestOf, paymentOf, storeOf } from '../../data/selectors';
 import { useSessionUserId } from '../../data/session';
 import { useDB } from '../../data/store';
+import { SERVICE_AREAS, isServiceArea, requestability } from '../../domain/policy';
 import { calcPrice, recommendedHours, won } from '../../domain/pricing';
+import { toast } from '../../lib/toast';
 import type { StoreCategory } from '../../domain/types';
 import { CATEGORY_ICON, CATEGORY_LABEL } from '../../lib/format';
 
 const CATS: (StoreCategory | 'ALL')[] = ['ALL', 'CAFE', 'FOOD', 'PARK', 'HOSPITAL', 'SHOPPING'];
-const DISTRICTS = ['성동구', '마포구', '종로구', '중구', '용산구', '강남구', '송파구', '대전 중구'];
+const SOON = '오픈 예정';
+const AREAS = [...SERVICE_AREAS, SOON];
 type Sort = 'popular' | 'short' | 'near';
 
 /** UI-02 고객 홈 · FR-02 */
@@ -32,10 +36,12 @@ export function CustomerHome() {
     const kw = q.trim();
     if (kw) s = s.filter((x) => x.name.includes(kw) || x.address.includes(kw) || x.district.includes(kw));
     if (cat !== 'ALL') s = s.filter((x) => x.category === cat);
-    if (district) s = s.filter((x) => x.district === district);
+    if (district === SOON) s = s.filter((x) => !isServiceArea(x.area));
+    else if (district) s = s.filter((x) => x.area === district);
     if (sort === 'popular') s = [...s].sort((a, b) => b.reviewCount * b.rating - a.reviewCount * a.rating);
     if (sort === 'short') s = [...s].sort((a, b) => a.waitMinutes - b.waitMinutes);
-    return s;
+    // 서비스 지역 매장 먼저, 오픈 예정 지역은 뒤로 (안정 정렬이라 기존 순서 유지)
+    return [...s].sort((a, b) => Number(!isServiceArea(a.area)) - Number(!isServiceArea(b.area)));
   }, [db.stores, q, cat, district, sort, filtering]);
 
 
@@ -58,10 +64,10 @@ export function CustomerHome() {
               <SideItem key={c} on={cat === c} onClick={() => setCat(c)} icon={c === 'ALL' ? '🏠' : CATEGORY_ICON[c]} label={c === 'ALL' ? '전체' : CATEGORY_LABEL[c]} />
             ))}
           </div>
-          <div className="xs bold muted-2 side-label" style={{ letterSpacing: 1, padding: '12px 8px 0' }}>지역</div>
+          <div className="xs bold muted-2 side-label" style={{ letterSpacing: 1, padding: '12px 8px 0' }}>서비스 지역</div>
           <div className="col" style={{ gap: 2 }}>
-            {DISTRICTS.map((d) => (
-              <SideItem key={d} on={district === d} onClick={() => setDistrict(district === d ? null : d)} label={d} />
+            {AREAS.map((d) => (
+              <SideItem key={d} on={district === d} onClick={() => setDistrict(district === d ? null : d)} icon={d === SOON ? '🗓' : '📍'} label={d} />
             ))}
           </div>
         </aside>
@@ -94,6 +100,19 @@ export function CustomerHome() {
             </button>
           )}
 
+          <div
+            className="between wrap"
+            style={{ gap: 12, background: '#EBF3FF', border: '1.5px solid #CFE0FB', borderRadius: 14, padding: '14px 18px', marginBottom: 20 }}
+          >
+            <div>
+              <div className="bold" style={{ fontSize: 14 }}>📍 지금은 성수 · 홍대 · 강남에서 먼저 운영합니다</div>
+              <div className="small muted" style={{ marginTop: 2 }}>매장마다 대행 허용 여부를 확인해 표시하고, 🤝 제휴 매장은 매장과 직접 협의된 곳입니다</div>
+            </div>
+            <button className="btn btn-weak btn-sm" onClick={() => toast('🔔 우리 동네 오픈 알림을 신청했습니다 (Mock)')}>
+              우리 동네 오픈 알림 신청 <span className="mock" style={{ marginLeft: 4 }}>Mock</span>
+            </button>
+          </div>
+
           <div className="between" style={{ marginBottom: 16 }}>
             <div>
               <h2 style={{ fontSize: 20 }}>{filtering ? `검색 결과 ${list.length}곳` : '인기 웨이팅 매장'}</h2>
@@ -120,7 +139,8 @@ export function CustomerHome() {
           ) : (
             <div className="grid-3">
               {list.map((s) => {
-                const blocked = s.queue_policy !== 'ALLOWED';
+                const blocked = !requestability(s).ok;
+                const soon = !isServiceArea(s.area);
                 return (
                   <button
                     key={s.store_id}
@@ -131,21 +151,21 @@ export function CustomerHome() {
                       {s.badge && (
                         <span className="badge" style={{ position: 'absolute', top: 12, left: 12, background: 'rgba(0,0,0,.4)', color: '#fff' }}>{s.badge}</span>
                       )}
-                      {blocked && (
-                        <span className="badge" style={{ position: 'absolute', top: 12, right: 12, background: '#191F28', color: '#fff' }}>대행 불가 매장</span>
-                      )}
+                      <span className="row" style={{ position: 'absolute', top: 12, right: 12, gap: 4 }}>
+                        <StoreBadges store={s} onDark />
+                      </span>
                       <span className="badge" style={{ position: 'absolute', bottom: 12, right: 12, background: '#fff', color: 'var(--warn)', fontSize: 12 }}>
                         대기 {s.waitMinutes >= 60 ? `${Math.floor(s.waitMinutes / 60)}시간${s.waitMinutes % 60 ? ` ${s.waitMinutes % 60}분` : ''}` : `${s.waitMinutes}분`}
                       </span>
                     </div>
                     <div style={{ padding: '14px 16px' }}>
                       <div className="bold" style={{ fontSize: 15, marginBottom: 4 }}>{s.name}</div>
-                      <div className="small muted" style={{ marginBottom: 10 }}>{s.address}</div>
+                      <div className="small muted" style={{ marginBottom: 10 }}>📍 {s.area} · {s.address}</div>
                       <div className="between">
                         <span className="small">
                           <span style={{ color: 'var(--gold)' }}>★</span> <b>{s.rating}</b> <span className="muted-2">({s.reviewCount})</span>
                         </span>
-                        <span className="bold blue" style={{ fontSize: 13 }}>{blocked ? '-' : `${won(calcPrice(recommendedHours(s.waitMinutes)).total)}`}</span>
+                        <span className="bold blue" style={{ fontSize: 13 }}>{soon ? '오픈 예정' : blocked ? '요청 불가' : `${won(calcPrice(recommendedHours(s.waitMinutes)).total)}`}</span>
                       </div>
                     </div>
                   </button>

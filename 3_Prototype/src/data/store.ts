@@ -58,7 +58,7 @@ export function setUnauthorizedHandler(fn: () => void) {
 }
 
 function emptyDB(): DB {
-  return { version: DB_VERSION, users: [], stores: [], requests: [], matches: [], statusLogs: [], payments: [], reviews: [], reports: [], notices: [] };
+  return { version: DB_VERSION, users: [], stores: [], requests: [], matches: [], statusLogs: [], payments: [], reviews: [], reports: [], notices: [], posts: [] };
 }
 
 /** API 호출 (로그인 토큰 자동 첨부). 401 이면 로그아웃 처리 */

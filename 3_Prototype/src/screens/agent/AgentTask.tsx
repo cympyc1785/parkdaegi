@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { AgentNav } from '../../components/RoleNav';
+import { PolicyBadge, RulesCard } from '../../components/trust';
 import { Avatar, FlowStepper, MapMock, Mock, Modal, PaymentBadge, ScreenTag, StatusBadge, Timeline } from '../../components/ui';
 import { agentTimer, logsOf, matchOf, paymentOf, requestOf, storeOf, userOf } from '../../data/selectors';
 import { useSessionUserId } from '../../data/session';
@@ -24,6 +25,9 @@ export function AgentTask() {
   const [queueNo, setQueueNo] = useState<number>(() => req?.queue_no ?? store?.queueCount ?? 10);
   const [eta, setEta] = useState(20);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [issueOpen, setIssueOpen] = useState(false);
+  const [issue, setIssue] = useState(SITE_ISSUES[0]);
+  const [issueText, setIssueText] = useState('');
 
   if (!req || !store || !match || match.agent_id !== me) return <Navigate to="/a" replace />;
 
@@ -115,7 +119,14 @@ export function AgentTask() {
             {s === 'MATCHED' && (
               <>
                 <div className="bold">① 현장 도착 인증</div>
-                <div className="small muted">매장에 도착해 줄을 선 뒤, 현재 순번을 입력하고 인증하세요.</div>
+                <div className="small muted">매장에 도착해 줄을 선 뒤, 현장 사진을 첨부하고 현재 순번을 입력해 인증하세요. 사진·위치는 고객 화면에 &apos;현장 도착 인증&apos;으로 표시됩니다.</div>
+                <button
+                  className={`btn btn-block btn-sm ${req.arrival_proof ? 'btn-outline' : 'btn-weak'}`}
+                  disabled={req.arrival_proof}
+                  onClick={() => act(() => commit('attachArrivalProof', req.request_id, me), '현장 사진·위치 증빙을 첨부했습니다 (Mock)')}
+                >
+                  {req.arrival_proof ? '✓ 현장 사진·위치 첨부됨' : '📷 현장 사진 찍기'} <Mock />
+                </button>
                 <QueueStepper value={queueNo} onChange={setQueueNo} />
                 <button className="btn btn-primary btn-block" onClick={() => act(() => commit('arrive', req.request_id, me, queueNo), `도착 인증 완료 · ${queueNo}번째로 대기 시작 (WAITING)`)}>
                   📍 현장 도착 인증 <Mock label="위치 Mock" />
@@ -186,7 +197,18 @@ export function AgentTask() {
           </div>
 
           {(s === 'MATCHED' || inQueue) && (
-            <button className="btn btn-danger btn-sm" onClick={() => setCancelOpen(true)}>대행 취소 요청</button>
+            <>
+              <RulesCard note={store.queue_policy === 'CONDITIONAL' ? store.policy_note : undefined} />
+              <div className="card col" style={{ gap: 8 }}>
+                <div className="between">
+                  <span className="bold">매장 허용 안내</span>
+                  <PolicyBadge policy={store.queue_policy} />
+                </div>
+                <div className="small muted">다른 대기 고객이 문제를 제기하면 이 화면을 보여주세요.{store.partner ? ' 🤝 제휴 매장이라 매장 직원이 확인해 줍니다.' : ''}</div>
+                <button className="btn btn-outline btn-sm" onClick={() => setIssueOpen(true)}>⚠ 현장 분쟁 신고</button>
+              </div>
+              <button className="btn btn-danger btn-sm" onClick={() => setCancelOpen(true)}>대행 취소 요청</button>
+            </>
           )}
         </aside>
       </div>
@@ -208,10 +230,40 @@ export function AgentTask() {
           </div>
         </Modal>
       )}
+      {issueOpen && (
+        <Modal title="현장 분쟁 신고" onClose={() => setIssueOpen(false)}>
+          <div className="small muted">다투지 말고 먼저 매장 직원을 호출하세요. 신고 내용은 운영자와 고객에게 즉시 전달되며, 대행 상태는 그대로 유지됩니다.</div>
+          <div className="col" style={{ gap: 6 }}>
+            {SITE_ISSUES.map((t) => (
+              <label key={t} className="row small" style={{ gap: 8, cursor: 'pointer' }}>
+                <input type="radio" name="issue" checked={issue === t} onChange={() => setIssue(t)} /> {t}
+              </label>
+            ))}
+          </div>
+          <textarea className="textarea" maxLength={100} value={issueText} onChange={(e) => setIssueText(e.target.value)} placeholder="상황 설명 (선택)" />
+          <div className="row">
+            <button className="btn btn-outline grow" onClick={() => setIssueOpen(false)}>취소</button>
+            <button
+              className="btn btn-primary grow"
+              onClick={() => {
+                const reason = issueText.trim() ? `${issue} — ${issueText.trim()}` : issue;
+                if (act(() => commit('reportSiteIssue', req.request_id, me, reason), '현장 분쟁 신고가 접수되었습니다 · 운영자 확인 중')) {
+                  setIssueOpen(false);
+                  setIssueText('');
+                }
+              }}
+            >
+              신고 접수
+            </button>
+          </div>
+        </Modal>
+      )}
       <ScreenTag ui="UI-09" fr="FR-06, 07" />
     </>
   );
 }
+
+const SITE_ISSUES = ['다른 대기 고객이 대리 대기에 항의', '매장 직원이 대행을 제지', '고객 합류 인원이 요청보다 많음', '기타'];
 
 function QueueStepper({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (

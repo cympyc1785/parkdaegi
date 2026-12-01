@@ -31,4 +31,11 @@ export const RULES: Record<ActionName, Rule> = {
   setUserStatus: (me) => role(me, 'ADMIN'),
   // 시간 초과(FAILED)는 원래 서버 스케줄러 몫 (SSAD API-11). 시연 모드에서만 시연 패널 버튼 허용
   failRequest: (me, _args, demoMode) => need(demoMode || me.role === 'ADMIN', '시연 모드에서만 사용할 수 있습니다.'),
+  // 피드백 대응 (SSRD v0.5)
+  verifyAgent: (me, [agentId]) => (role(me, 'AGENT'), self(me, agentId)),
+  attachArrivalProof: (me, [, agentId]) => (role(me, 'AGENT'), self(me, agentId)),
+  reportSiteIssue: (me, [, agentId]) => (role(me, 'AGENT'), self(me, agentId)),
+  resolveSiteIssue: (me) => role(me, 'ADMIN'),
+  createPost: (me, [authorId]) => (role(me, 'CUSTOMER', 'AGENT'), self(me, authorId)),
+  toggleLike: (me, [, userId]) => (role(me, 'CUSTOMER', 'AGENT'), self(me, userId)),
 };

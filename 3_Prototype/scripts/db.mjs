@@ -57,7 +57,7 @@ const REPORTS = {
     '후기·신고',
     `SELECT 'review' AS 종류, r.no AS 번호, a.nickname AS 대상, v.rating AS 별점, v.tags AS 내용 FROM reviews v JOIN queue_requests r USING (request_id) JOIN users a ON a.user_id = v.target_id
      UNION ALL
-     SELECT 'report', r.no, a.nickname, NULL, p.reason FROM reports p JOIN queue_requests r USING (request_id) JOIN users a ON a.user_id = p.target_id`,
+     SELECT COALESCE(p.kind, 'report'), r.no, a.nickname, NULL, p.reason FROM reports p JOIN queue_requests r USING (request_id) LEFT JOIN users a ON a.user_id = p.target_id`,
   ],
   log: [
     '최근 상태 기록 30건 (StatusLog)',

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Logo } from '../../components/TopNav';
+import { AgentTrustBadges } from '../../components/trust';
 import { Mock, PaymentBadge, ScreenTag, StatusBadge, Timeline } from '../../components/ui';
 import { agentOf, logsOf, paymentOf, requestOf, storeOf, userOf } from '../../data/selectors';
 import { logout } from '../../data/session';
@@ -29,6 +30,7 @@ export function AdminDashboard() {
   const sel = requestOf(db, selId) ?? sorted[0];
 
   const openDisputes = db.requests.filter((r) => r.status === 'DISPUTED' && !r.dispute_resolution);
+  const openSite = db.reports.filter((r) => r.kind === 'SITE_ISSUE' && !r.resolved);
 
   const menu: [string, Tab | null][] = [
     ['대시보드', 'dashboard'], ['사용자 관리', 'users'], ['대행 요청 관리', 'dashboard'], ['매장 관리', null],
@@ -50,7 +52,7 @@ export function AdminDashboard() {
               style={{ width: '100%', height: 38, border: 0, borderRadius: 10, padding: '0 12px', fontSize: 14, color: tab === t && (label !== '대행 요청 관리') ? '#fff' : 'rgba(255,255,255,.6)', background: tab === t && label !== '대행 요청 관리' ? 'rgba(49,130,246,.35)' : 'transparent', justifyContent: 'space-between' }}
             >
               {label}
-              {label === '분쟁 관리' && openDisputes.length > 0 && <span className="badge" style={{ background: 'var(--warn)', color: '#fff' }}>{openDisputes.length}</span>}
+              {label === '분쟁 관리' && openDisputes.length + openSite.length > 0 && <span className="badge" style={{ background: 'var(--warn)', color: '#fff' }}>{openDisputes.length + openSite.length}</span>}
               {!t && <span className="mock" style={{ color: 'rgba(255,255,255,.4)', borderColor: 'rgba(255,255,255,.2)' }}>Mock</span>}
             </button>
           </div>
@@ -65,7 +67,7 @@ export function AdminDashboard() {
         <header className="topnav" style={{ padding: '0 28px' }}>
           {(['dashboard', 'disputes', 'users'] as Tab[]).map((t) => (
             <button key={t} className={`nav-link${tab === t ? ' active' : ''}`} style={{ fontSize: 15 }} onClick={() => setTab(t)}>
-              {t === 'dashboard' ? '대시보드' : t === 'disputes' ? `분쟁 관리${openDisputes.length ? ` (${openDisputes.length})` : ''}` : '사용자 관리'}
+              {t === 'dashboard' ? '대시보드' : t === 'disputes' ? `분쟁 관리${openDisputes.length + openSite.length ? ` (${openDisputes.length + openSite.length})` : ''}` : '사용자 관리'}
             </button>
           ))}
           <div className="grow" />
@@ -98,6 +100,7 @@ function Dashboard({ db, sorted, sel, onSelect, statusFilter, setStatusFilter }:
   const inProgress = count('MATCHED') + count('WAITING') + count('READY');
   const feeToday = todays.filter((r) => paymentOf(db, r.request_id).payment_status === 'CONFIRMED').reduce((a, r) => a + r.fee, 0);
   const disputes = db.requests.filter((r) => r.status === 'DISPUTED' && !r.dispute_resolution).length;
+  const siteOpen = db.reports.filter((r) => r.kind === 'SITE_ISSUE' && !r.resolved).length;
   const total = db.requests.length;
   const hours = Array.from({ length: 12 }, (_, i) => 9 + i);
   const byHour = hours.map((h) => todays.filter((r) => new Date(r.created_at).getHours() === h).length);
@@ -110,7 +113,7 @@ function Dashboard({ db, sorted, sel, onSelect, statusFilter, setStatusFilter }:
         <Kpi label="오늘 총 요청" value={String(todays.length)} sub={`전체 누적 ${total}건`} />
         <Kpi label="현재 진행 중" value={String(inProgress)} sub={`MATCHED ${count('MATCHED')} · WAITING ${count('WAITING')} · READY ${count('READY')}`} />
         <Kpi label="오늘 수수료 수입" value={won(feeToday)} sub="결제 CONFIRMED 기준" />
-        <Kpi label="DISPUTED 대기" value={String(disputes)} sub="ON_HOLD 결제 포함 · 즉시 검토" warn={disputes > 0} />
+        <Kpi label="분쟁 대기" value={String(disputes + siteOpen)} sub={`결제 분쟁 ${disputes} · 현장 분쟁 ${siteOpen}`} warn={disputes + siteOpen > 0} />
       </div>
 
       <div className="row" style={{ gap: 16, alignItems: 'stretch' }}>
@@ -188,7 +191,8 @@ function DetailPanel({ db, id }: { db: DB; id: string }) {
   const pay = paymentOf(db, id);
   const cust = userOf(db, r.customer_id)!;
   const agent = agentOf(db, id);
-  const report = db.reports.find((x) => x.request_id === id);
+  const report = db.reports.find((x) => x.request_id === id && x.kind !== 'SITE_ISSUE');
+  const siteIssues = db.reports.filter((x) => x.request_id === id && x.kind === 'SITE_ISSUE');
   const pending = r.status === 'DISPUTED' && !r.dispute_resolution;
   const resolve = (res: 'CONFIRMED' | 'REFUNDED') =>
     run(() => commit('resolveDispute', id, res), `#${r.no} 분쟁 처리 완료 · ${res === 'CONFIRMED' ? '결제 확정' : '환불'}`);
@@ -215,6 +219,20 @@ function DetailPanel({ db, id }: { db: DB; id: string }) {
         <div className="kv"><span>고객 결제액</span><span className="blue">{won(r.total)}</span></div>
         <div className="kv"><span>대행자 수령액</span><span>{won(r.reward)}</span></div>
       </div>
+
+      {siteIssues.map((x) => (
+        <div key={x.report_id} className="card col" style={{ gap: 8, border: '1.5px solid #FFE08A', background: '#FFFBEB' }}>
+          <div className="bold" style={{ color: '#8A6100' }}>⚠ 현장 분쟁 신고</div>
+          <div className="small">"{x.reason}" <span className="muted">— {userOf(db, x.author_id)?.nickname}, {fmtDateTime(x.created_at)}</span></div>
+          {x.resolved ? (
+            <div className="small bold green">확인 처리 완료</div>
+          ) : (
+            <button className="btn btn-sm btn-primary" onClick={() => run(() => commit('resolveSiteIssue', x.report_id), '현장 분쟁 확인 처리 완료')}>
+              매장 연락·중재 완료 → 확인 처리
+            </button>
+          )}
+        </div>
+      ))}
 
       {r.status === 'DISPUTED' && (
         <div className="card col" style={{ gap: 8, border: '1.5px solid #FFD9CC', background: '#FFF8F5' }}>
@@ -251,15 +269,41 @@ function DetailPanel({ db, id }: { db: DB; id: string }) {
 
 function Disputes({ db, onSelect, sel }: { db: DB; onSelect: (id: string) => void; sel?: string }) {
   const rows = db.requests.filter((r) => r.status === 'DISPUTED').sort((a, b) => Number(!!a.dispute_resolution) - Number(!!b.dispute_resolution) || b.created_at - a.created_at);
+  const site = db.reports.filter((x) => x.kind === 'SITE_ISSUE').sort((a, b) => Number(!!a.resolved) - Number(!!b.resolved) || b.created_at - a.created_at);
   return (
+    <>
     <div className="card">
-      <div className="card-title">분쟁 관리 — 신고 접수 거래</div>
+      <div className="card-title">현장 분쟁 신고 — 다른 대기 고객·매장과의 마찰</div>
+      <div className="small muted" style={{ marginBottom: 10 }}>대행자가 현장에서 신고한 건입니다. 매장(제휴 매장은 담당자)에 연락해 중재한 뒤 확인 처리합니다. 대행 상태·결제에는 영향을 주지 않습니다.</div>
+      <table className="table">
+        <thead><tr><th>ID</th><th>매장</th><th>신고 대행자</th><th>상황</th><th>접수</th><th>처리</th></tr></thead>
+        <tbody>
+          {site.map((x) => {
+            const r = requestOf(db, x.request_id);
+            const st = r && storeOf(db, r.store_id);
+            return (
+              <tr key={x.report_id} className={`clickable${sel === x.request_id ? ' sel' : ''}`} onClick={() => onSelect(x.request_id)}>
+                <td className="bold">#{r?.no}</td>
+                <td>{st?.name}{st?.partner ? ' 🤝' : ''}</td>
+                <td>{userOf(db, x.author_id)?.nickname}</td>
+                <td className="small">{x.reason}</td>
+                <td className="small muted">{fmtDateTime(x.created_at)}</td>
+                <td className="bold" style={{ color: x.resolved ? 'var(--success-dark)' : 'var(--warn)' }}>{x.resolved ? '확인 완료' : '중재 필요'}</td>
+              </tr>
+            );
+          })}
+          {!site.length && <tr><td colSpan={6} className="empty">접수된 현장 분쟁이 없습니다.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+    <div className="card">
+      <div className="card-title">결제 분쟁 — 고객 신고 거래</div>
       <div className="small muted" style={{ marginBottom: 10 }}>행을 선택하면 오른쪽에서 StatusLog 확인 후 결제 확정 / 환불을 처리할 수 있습니다. (분쟁 처리 정책 미확정 · 제안)</div>
       <table className="table">
         <thead><tr><th>ID</th><th>매장</th><th>고객 → 대행자</th><th>신고 사유</th><th>결제</th><th>처리</th></tr></thead>
         <tbody>
           {rows.map((r) => {
-            const rep = db.reports.find((x) => x.request_id === r.request_id);
+            const rep = db.reports.find((x) => x.request_id === r.request_id && x.kind !== 'SITE_ISSUE');
             return (
               <tr key={r.request_id} className={`clickable${sel === r.request_id ? ' sel' : ''}`} onClick={() => onSelect(r.request_id)}>
                 <td className="bold">#{r.no}</td>
@@ -275,6 +319,7 @@ function Disputes({ db, onSelect, sel }: { db: DB; onSelect: (id: string) => voi
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
@@ -284,7 +329,7 @@ function Users({ db }: { db: DB }) {
     <div className="card">
       <div className="card-title">사용자 관리 (이용 정지)</div>
       <table className="table">
-        <thead><tr><th>이름</th><th>역할</th><th>계정</th><th>받은 신고</th><th>분쟁</th><th>상태</th><th /></tr></thead>
+        <thead><tr><th>이름</th><th>역할</th><th>신뢰 단계</th><th>계정</th><th>받은 신고</th><th>분쟁</th><th>상태</th><th /></tr></thead>
         <tbody>
           {users.map((u) => {
             const reportsAgainst = db.reports.filter((r) => r.target_id === u.user_id).length;
@@ -295,6 +340,7 @@ function Users({ db }: { db: DB }) {
               <tr key={u.user_id} className={suspended ? 'dim' : ''}>
                 <td className="bold">{u.nickname}</td>
                 <td>{u.role === 'CUSTOMER' ? '고객' : '대행자'}</td>
+                <td>{u.role === 'AGENT' ? <AgentTrustBadges user={u} /> : <span className="muted">-</span>}</td>
                 <td className="small">{u.contact}</td>
                 <td>{u.role === 'AGENT' ? `${reportsAgainst}건` : `${reportsBy}건 (작성)`}</td>
                 <td>{disputes}건</td>
@@ -312,7 +358,7 @@ function Users({ db }: { db: DB }) {
           })}
         </tbody>
       </table>
-      <div className="xs muted" style={{ marginTop: 10 }}>정지된 계정은 로그인과 요청 수락이 차단됩니다. 대행자 인증·정지 기준은 미확정(제안).</div>
+      <div className="xs muted" style={{ marginTop: 10 }}>정지된 계정은 로그인과 요청 수락이 차단됩니다. 대행자 신뢰 단계: 신규(인증 전) → 인증(본인인증 + 교육) → 우수(평점 4.8↑ · 50회↑ · 성공률 95%↑).</div>
     </div>
   );
 }

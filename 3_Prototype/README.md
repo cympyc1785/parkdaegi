@@ -60,7 +60,7 @@ npm run share        # 빌드 → 샌드박스 서버 → https://xxxx.trycloudf
 
 데이터는 **SQLite** 파일 `server-data/parkdaegi.db` 에 저장됩니다 (Node.js 22.13+ 내장 `node:sqlite` — 설치할 것 없음, Windows·macOS 동일). 서버를 껐다 켜도 유지됩니다.
 
-- 테이블: `users` · `stores` · `queue_requests` · `matches` · `status_logs` · `payments` · `reviews` · `reports` · `notices` (SSAD 3.2 ERD) + `credentials`(비밀번호 해시) · `sessions` — 정의는 `server/storage.ts`
+- 테이블: `users` · `stores` · `queue_requests` · `matches` · `status_logs` · `payments` · `reviews` · `reports` · `notices` · `posts`(커뮤니티) (SSAD 3.2 ERD) + `credentials`(비밀번호 해시) · `sessions` — 정의는 `server/storage.ts`
 - DB 차원 규칙: 요청당 매칭 1건(`matches.request_id UNIQUE`, LR-03), 상태값 CHECK, 외래 키. 저장은 동작 1건 = 트랜잭션 1건 (실패 시 전체 취소)
 - 조회 (읽기 전용, 서버 실행 중에도 안전):
 
@@ -75,7 +75,8 @@ npm run db -- "SELECT status, COUNT(*) FROM queue_requests GROUP BY status"   # 
 - GUI 로 보려면 무료 [DB Browser for SQLite](https://sqlitebrowser.org/) 로 `parkdaegi.db` 를 열면 됩니다 (서버를 끄고 여는 것을 권장).
 - 처음 상태로 되돌리기: 시연 패널 → 데이터 초기화, 또는 서버를 끄고 `server-data/` 의 `parkdaegi.db*` 파일 3개 삭제.
 - 백업: 서버를 끈 상태에서 `parkdaegi.db` 파일 복사 (실행 중이면 `-wal` 파일까지 함께).
-- 예전 버전의 `server-data/db.json`·`auth.json` 이 있으면 처음 실행 시 자동으로 SQLite 로 가져옵니다 (원본은 그대로 둠).
+- 예전 버전의 `server-data/db.json`·`auth.json` 이 있으면 처음 실행 시 자동으로 SQLite 로 가져옵니다 (원본은 그대로 둠, 데이터 형식 버전이 다르면 가져오지 않고 초기 데이터로 시작).
+- 최종 prototype 에서 테이블 구조가 바뀌었습니다(스키마 v2: 매장 정책·권역, 대행자 인증, 현장 증빙, 신고 종류, `posts`). 이전 버전 DB 로 실행하면 경고 후 **초기 데이터로 다시 만듭니다** — 남길 데이터가 있으면 먼저 백업하세요.
 
 ## 서버에 올려 사용자 테스트하기
 
@@ -131,17 +132,21 @@ DB_FILE=/data/parkdaegi.db    ← 영구 디스크 경로
 | # | 탭 | 동작 | 확인 포인트 |
 |---|---|---|---|
 | 1 | A | 로그인 → 성수 베이글 하우스(대기 약 50분) → 추천 1시간 → 대행 요청하기 | UI-01→02→03, ₩11,000 계산 |
-| 2 | A | 날짜·시간·인원 입력 → **결제 승인하고 요청하기** | UI-04 → UI-05, `REQUESTED` · `AUTHORIZED` |
-| 3 | B | 요청 목록에서 **수락하기** | UI-08 → UI-09, A 화면이 자동으로 `MATCHED` + 대행자 프로필 |
-| 4 | B | 순번 입력 → **현장 도착 인증** | `WAITING`, A가 UI-06으로 자동 전환 |
+| 2 | A | 날짜·시간·인원 입력 → **현장 교대 규칙 동의** 체크 → **결제 승인하고 요청하기** | UI-04 → UI-05, `REQUESTED` · `AUTHORIZED` (미동의 시 등록 불가) |
+| 3 | B | 요청 목록에서 **수락하기** | UI-08 → UI-09, A 화면이 자동으로 `MATCHED` + 대행자 프로필·신뢰 배지 |
+| 4 | B | **📷 현장 사진 찍기**(Mock) → 순번 입력 → **현장 도착 인증** | `WAITING`, A가 UI-06으로 자동 전환 + '현장 도착 인증' 배지 |
 | 5 | B | 순번 −, **순번 업데이트 전송** / 예상 입장 시각 **전송** | A의 순번·예상시각·진행률·StatusLog 갱신 + 알림 |
 | 6 | B | **합류 준비 완료 → READY** | A에 "입장 임박" 배너 |
 | 7 | B → A | B **입장 완료 처리**, A **합류·완료 확인** | 양측 확인 → `COMPLETED` · `CONFIRMED`, A가 UI-07로 |
 | 8 | A | 별점·태그 → **후기 등록** | B 정산(UI-10)에 건 추가, 후기 반영 |
 | 9 | 관리자 | 새 탭에서 `#/admin/login` 접속 → 비밀번호 입력 후 로그인 → 거래 클릭 | UI-11 상태 분포·StatusLog·결제 이력 |
 | 10 | A → 관리자 | A **신고하기** → 관리자 **분쟁 관리**에서 확정/환불 | `DISPUTED` · `ON_HOLD` → `CONFIRMED`/`REFUNDED` |
+| 11 | B → 관리자 | 대기 중 B **⚠ 현장 분쟁 신고** → 관리자 **분쟁 관리 › 현장 분쟁 신고**에서 확인 처리 | 요청 상태·결제는 그대로, A·관리자에게 알림 |
+| 12 | A | 완료 화면 **🔁 ○○ 대행자에게 다시 요청** / **💬 커뮤니티에 자랑하기** | 지정 요청(해당 대행자만 수락 가능) · 커뮤니티(UI-13) 글 작성·좋아요 |
 
-예외 흐름: 매칭 전 취소(→ `CANCELLED`·`REFUNDED`), 시연 패널의 시간 초과(→ `FAILED`·`REFUNDED`), 대행 불가 매장(한남 명품 브랜드 팝업, PR-07), 관리자 이용정지(로그인·수락 차단).
+예외 흐름: 매칭 전 취소(→ `CANCELLED`·`REFUNDED`), 시연 패널의 시간 초과(→ `FAILED`·`REFUNDED`), 대행 불가 매장(성수 명품 브랜드 팝업, PR-07), 정책 미확인 매장(망원 등 — 요청 불가, 정책 제보), 오픈 예정 지역(대전 성심당·잠실 등 — 오픈 알림 신청), 관리자 이용정지(로그인·수락 차단).
+
+피드백 대응 기능 (SSRD v0.5, FEEDBACK F-21~F-25): 서비스 권역(성수·홍대·강남) · 매장 대행 허용 정책 4단계·출처·제휴 매장 · 대행자 신뢰 단계(신규/인증/우수, 본인인증 전 수락 불가 — 시드의 정유진 대행자) · 현장 교대 규칙 · 현장 분쟁 신고 · 커뮤니티·이벤트·친구 초대.
 
 ## 구조
 
@@ -181,17 +186,18 @@ scripts/check-env.mjs   실행 전 환경 검사 (Node 버전, OS별 node_module
 | FR | 기능 | 화면 | 구현 |
 |---|---|---|---|
 | FR-01 | 로그인·회원가입·역할 구분 | UI-01 | `screens/common/Login.tsx`, `data/session.ts`, `App.tsx` `RequireRole`, `server/auth.ts`, `server/permissions.ts` |
-| FR-02 | 매장 검색·선택 | UI-02, UI-03 | `CustomerHome.tsx`, `StoreDetail.tsx` |
-| FR-03 | 대행 요청 작성 (고정가·결제 승인) | UI-04 | `RequestForm.tsx`, `actions.createRequest`, `pricing.ts` |
-| FR-04 | 요청 목록·필터·수락 | UI-08 | `AgentHome.tsx`, `actions.acceptRequest` |
+| FR-02 | 매장 검색·선택 (서비스 권역·대행 허용 정책) | UI-02, UI-03 | `CustomerHome.tsx`, `StoreDetail.tsx`, `domain/policy.ts` `requestability`, `components/trust.tsx` |
+| FR-03 | 대행 요청 작성 (고정가·결제 승인·규칙 동의·지정 대행자) | UI-04 | `RequestForm.tsx`, `actions.createRequest`, `pricing.ts` |
+| FR-04 | 요청 목록·필터·수락 (본인인증·신뢰 단계) | UI-08 | `AgentHome.tsx`, `actions.acceptRequest / verifyAgent`, `policy.agentTier` |
 | FR-05 | 매칭·상태 관리 | UI-05, UI-08 | `MatchingStatus.tsx`, `stateMachine.ts` |
 | FR-06 | 대기 현황·예상 입장시각 | UI-06, UI-09 | `LiveQueue.tsx`, `AgentTask.tsx`, `actions.updateQueue` |
-| FR-07 | 도착·대기·합류·완료 인증 | UI-06, UI-07, UI-09 | `actions.arrive / markReady / confirmComplete` |
+| FR-07 | 도착·대기·합류·완료 인증 | UI-06, UI-07, UI-09 | `actions.arrive / attachArrivalProof / markReady / confirmComplete` |
 | FR-08 | 결제·정산 상태 | UI-07, UI-10 | `Completion.tsx`, `Settlement.tsx`, `paymentEffect`, `runSettlement` |
-| FR-09 | 알림·취소·리뷰·신고 | UI-05~07 | `Toaster.tsx`, `actions.cancelRequest / submitReview / reportRequest` |
+| FR-09 | 알림·취소·리뷰·신고·현장 분쟁 신고 | UI-05~07, UI-09 | `Toaster.tsx`, `actions.cancelRequest / submitReview / reportRequest / reportSiteIssue` |
 | FR-10 | 공동 대리구매 (확장) | UI-12 | `GroupBuy.tsx` (정적 콘셉트) |
 | FR-11 | AI 대기 예측 (확장) | — | 미구현 · 대행자 수동 입력으로 대체 (Mock 예상값만 표시) |
-| FR-12 | 관리자 대시보드 | UI-11 | `AdminDashboard.tsx`, `actions.resolveDispute / setUserStatus` |
+| FR-12 | 관리자 대시보드 | UI-11 | `AdminDashboard.tsx`, `actions.resolveDispute / resolveSiteIssue / setUserStatus` |
+| FR-13 | 커뮤니티·이벤트·친구 초대 | UI-13 | `screens/common/Community.tsx`, `actions.createPost / toggleLike` |
 
 | LR | 검증 방법 |
 |---|---|
@@ -204,7 +210,9 @@ scripts/check-env.mjs   실행 전 환경 검사 (Node 버전, OS별 node_module
 |---|---|
 | 인증 | 서버 모드: 아이디·비밀번호 로그인 + 초대 코드 회원가입 (실제 동작, 시연 모드의 데모 계정만 아무 비밀번호). 서버 없음: 이메일 + 아무 비밀번호. 카카오 로그인은 안내 토스트 |
 | 결제 (PG) | 요청 시 `AUTHORIZED`, 완료 시 `CONFIRMED` — 상태만 관리 |
-| 위치 인증 | 도착 인증 버튼 (GPS 미사용) |
+| 위치 인증 | 도착 인증 버튼 (GPS 미사용) · 현장 사진·위치 증빙은 버튼으로 '첨부됨'만 기록 |
+| 본인인증·교육 | 대행자 홈의 '진행' 버튼으로 완료 처리 (실제 인증 없음) |
+| 이벤트·쿠폰·오픈 알림·정책 제보·사진 첨부 | 안내 토스트 |
 | 알림 | 우측 상단 토스트 (푸시 대체) |
 | 예상 대기시간 | 매장별 고정 Mock 값 / 대행자 수동 입력 |
 | 지도·채팅·전화·QR | 자리표시 UI |

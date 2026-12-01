@@ -135,6 +135,18 @@ export function Completion({ req }: { req: QueueRequest }) {
             <button className="btn btn-outline btn-block" disabled={!!activeRequestOf(db, me)} onClick={() => nav(`/c/stores/${req.store_id}`)}>
               {store.name} 재방문
             </button>
+            {agent && agent.status === 'ACTIVE' && (
+              <button
+                className="btn btn-primary btn-block"
+                disabled={!!activeRequestOf(db, me)}
+                onClick={() => nav(`/c/stores/${req.store_id}/request?hours=${req.max_hours}&agent=${agent.user_id}`)}
+              >
+                🔁 {agent.nickname} 대행자에게 다시 요청
+              </button>
+            )}
+            <button className="btn btn-weak btn-block" onClick={() => nav('/community?write=BRAG&store=' + req.store_id)}>
+              💬 커뮤니티에 득템·후기 자랑하기
+            </button>
             <button className="btn btn-weak btn-block" onClick={() => nav('/c')}>홈으로</button>
           </div>
         </aside>

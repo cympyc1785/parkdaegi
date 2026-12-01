@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CustomerNav } from '../../components/RoleNav';
+import { AgentTrustBadges } from '../../components/trust';
 import { Avatar, FlowStepper, MapMock, Mock, Modal, PaymentBadge, ScreenTag, StatusBadge, Timeline } from '../../components/ui';
 import { agentOf, agentTimer, logsOf, paymentOf, storeOf } from '../../data/selectors';
 import { useSessionUserId } from '../../data/session';
@@ -51,6 +52,7 @@ export function LiveQueue({ req }: { req: QueueRequest }) {
               <div>
                 <StatusBadge status="READY" />
                 <div className="bold" style={{ fontSize: 22, margin: '10px 0 4px' }}>입장 임박 · 지금 매장으로 이동하세요</div>
+                <div style={{ fontSize: 13, opacity: 0.95, marginBottom: 4 }}>📋 입장 차례 전에 합류해 주세요 · 요청한 {req.party_size}명까지만 함께 입장할 수 있습니다</div>
                 <div style={{ fontSize: 14, opacity: 0.9 }}>
                   {req.eta_at ? `예상 입장 시각 ${fmtTime(req.eta_at)}` : '대행자가 합류를 기다리고 있어요'} <span className="mock" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.5)' }}>Mock</span>
                 </div>
@@ -130,6 +132,10 @@ export function LiveQueue({ req }: { req: QueueRequest }) {
                     <span className="small muted-2">({agent.agentProfile?.totalJobs})</span>
                   </div>
                   <div className="small muted">대행 {agent.agentProfile?.totalJobs}회 완료 · {agent.agentProfile?.successRate}% 성공률</div>
+                  <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
+                    <AgentTrustBadges user={agent} />
+                    {req.arrival_proof && <span className="badge" style={{ background: '#E6F9EE', color: '#00A443' }}>📷 현장 도착 인증 <Mock /></span>}
+                  </div>
                 </div>
               </div>
               <div className="row">

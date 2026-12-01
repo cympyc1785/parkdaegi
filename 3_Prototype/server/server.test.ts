@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -159,5 +159,52 @@ describe('사용자 테스트 모드 (DEMO_MODE=false)', () => {
     const second = await boot(opts, first.dir);
     expect((await second.call('db', undefined, t)).status).toBe(200);
     expect((await second.call('auth/login', { loginId: 'ag@test.kr', password: 'secret1', role: 'AGENT' })).status).toBe(200);
+  });
+});
+
+describe('피드백 대응 (SSRD v0.5) — 서버 권한·저장', () => {
+  it('신규 동작도 본인·역할 확인: 남의 인증·남의 이름으로 글쓰기·관리자 전용 처리 거부 (403)', async () => {
+    const { login, act } = await boot();
+    const agent = await login('agent@parkdaegi.kr', 'AGENT');
+    const customer = await login('customer@parkdaegi.kr', 'CUSTOMER');
+    expect((await act(agent, 'verifyAgent', 'a4', 'identity')).status).toBe(403); // 다른 대행자 인증
+    expect((await act(customer, 'createPost', 'c2', { kind: 'BRAG', text: '남의 이름으로 쓰기' })).status).toBe(403);
+    expect((await act(agent, 'resolveSiteIssue', 'rs4817')).status).toBe(403); // 관리자만
+    const ok = await act(customer, 'createPost', 'c1', { kind: 'BRAG', storeId: 's7', text: '한정판 득템 인증!' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.db.posts.some((p: { text: string }) => p.text === '한정판 득템 인증!')).toBe(true);
+  });
+
+  it('권역 밖·정책 미확인 매장 요청은 409, 새 열(정책·증빙·신고 종류·게시글)은 재시작 후에도 유지', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'parkdaegi-'));
+    const first = await boot({}, dir);
+    const customer = await first.login('customer@parkdaegi.kr', 'CUSTOMER');
+    expect((await first.act(customer, 'createRequest', { ...input, storeId: 's12' })).status).toBe(409);
+    const made = await first.act(customer, 'createRequest', input);
+    const id = made.body.result.request_id as string;
+    const agent = await first.login('agent@parkdaegi.kr', 'AGENT');
+    expect((await first.act(agent, 'acceptRequest', id, 'a1')).status).toBe(200);
+    expect((await first.act(agent, 'attachArrivalProof', id, 'a1')).status).toBe(200);
+    expect((await first.act(agent, 'reportSiteIssue', id, 'a1', '앞줄 항의')).status).toBe(200);
+    first.s.close();
+    apis.splice(apis.length - 1, 1)[0].close();
+
+    const second = await boot({}, dir);
+    const db = (await second.call('db', undefined, await second.login('admin@parkdaegi.kr', 'ADMIN'))).body.db;
+    const r = db.requests.find((x: { request_id: string }) => x.request_id === id);
+    expect(r.arrival_proof).toBe(true);
+    expect(db.reports.some((x: { request_id: string; kind: string; resolved: boolean }) => x.request_id === id && x.kind === 'SITE_ISSUE' && x.resolved === false)).toBe(true);
+    const s1 = db.stores.find((x: { store_id: string }) => x.store_id === 's1');
+    expect([s1.area, s1.partner, s1.policy_source]).toEqual(['성수', true, 'PARTNER']);
+    expect(db.posts.length).toBeGreaterThan(0);
+  });
+
+  it('예전 형식(데이터 버전이 다른) db.json 은 가져오지 않고 초기 데이터로 시작', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'parkdaegi-'));
+    writeFileSync(join(dir, 'db.json'), JSON.stringify({ version: 1, users: [], stores: [], requests: [], matches: [], statusLogs: [], payments: [], reviews: [], reports: [], notices: [] }));
+    const { call, login } = await boot({}, dir);
+    const db = (await call('db', undefined, await login('admin@parkdaegi.kr', 'ADMIN'))).body.db;
+    expect(db.stores.length).toBeGreaterThan(0);
+    expect(db.posts.length).toBeGreaterThan(0);
   });
 });

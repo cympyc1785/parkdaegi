@@ -58,7 +58,7 @@ function openData(dbFile: string): { storage: Storage; db: DB } {
   const storage = openStorage(dbFile);
   if (dbFile !== ':memory:') {
     const dir = dirname(dbFile);
-    if (storage.importLegacy(join(dir, 'db.json'), join(dir, 'auth.json'))) {
+    if (storage.importLegacy(join(dir, 'db.json'), join(dir, 'auth.json'), DB_VERSION)) {
       console.log(`[api] 예전 JSON 데이터(db.json·auth.json)를 SQLite 로 가져왔습니다 (원본 파일은 그대로 둠)`);
     }
   }

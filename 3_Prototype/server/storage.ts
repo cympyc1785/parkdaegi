@@ -12,7 +12,8 @@ import type { DB } from '../src/domain/types';
 const { DatabaseSync } = process.getBuiltinModule('node:sqlite') as typeof import('node:sqlite');
 type DatabaseSync = DatabaseSyncType;
 
-export const SCHEMA_VERSION = 1;
+// v2 (SSRD v0.5): 매장 정책 4단계·권역·제휴, 현장 증빙·지정 대행자, 신고 종류, 커뮤니티(posts)
+export const SCHEMA_VERSION = 2;
 
 type Kind = 'text' | 'int' | 'real' | 'bool' | 'json';
 interface TableSpec {
@@ -34,6 +35,7 @@ export const TABLES: TableSpec[] = [
       ['store_id', 'store_id', 'text'], ['name', 'name', 'text'], ['address', 'address', 'text'], ['district', 'district', 'text'], ['category', 'category', 'text'],
       ['queue_policy', 'queue_policy', 'text'], ['rating', 'rating', 'real'], ['review_count', 'reviewCount', 'int'], ['wait_minutes', 'waitMinutes', 'int'],
       ['queue_count', 'queueCount', 'int'], ['hourly_wait', 'hourlyWait', 'json'], ['phone', 'phone', 'text'], ['hours', 'hours', 'text'], ['gradient', 'gradient', 'text'], ['badge', 'badge', 'text'],
+      ['policy_note', 'policy_note', 'text'], ['policy_source', 'policy_source', 'text'], ['policy_checked_at', 'policy_checked_at', 'text'], ['partner', 'partner', 'bool'], ['area', 'area', 'text'],
     ],
   },
   {
@@ -44,6 +46,7 @@ export const TABLES: TableSpec[] = [
       ['memo', 'memo', 'text'], ['payment_method', 'payment_method', 'text'], ['reward', 'reward', 'int'], ['fee', 'fee', 'int'], ['total', 'total', 'int'],
       ['status', 'status', 'text'], ['created_at', 'created_at', 'int'], ['queue_start_no', 'queue_start_no', 'int'], ['queue_no', 'queue_no', 'int'], ['eta_at', 'eta_at', 'int'],
       ['agent_confirmed', 'agent_confirmed', 'bool'], ['customer_confirmed', 'customer_confirmed', 'bool'], ['dispute_resolution', 'dispute_resolution', 'text'],
+      ['arrival_proof', 'arrival_proof', 'bool'], ['preferred_agent_id', 'preferred_agent_id', 'text'],
     ],
   },
   {
@@ -64,11 +67,15 @@ export const TABLES: TableSpec[] = [
   },
   {
     table: 'reports', name: 'reports', key: 'report_id',
-    cols: [['report_id', 'report_id', 'text'], ['author_id', 'author_id', 'text'], ['target_id', 'target_id', 'text'], ['request_id', 'request_id', 'text'], ['reason', 'reason', 'text'], ['created_at', 'created_at', 'int']],
+    cols: [['report_id', 'report_id', 'text'], ['author_id', 'author_id', 'text'], ['target_id', 'target_id', 'text'], ['request_id', 'request_id', 'text'], ['reason', 'reason', 'text'], ['created_at', 'created_at', 'int'], ['kind', 'kind', 'text'], ['resolved', 'resolved', 'bool']],
   },
   {
     table: 'notices', name: 'notices', key: 'id',
     cols: [['id', 'id', 'text'], ['user_id', 'user_id', 'text'], ['text', 'text', 'text'], ['request_id', 'request_id', 'text'], ['at', 'at', 'int']],
+  },
+  {
+    table: 'posts', name: 'posts', key: 'post_id',
+    cols: [['post_id', 'post_id', 'text'], ['author_id', 'author_id', 'text'], ['kind', 'kind', 'text'], ['store_id', 'store_id', 'text'], ['text', 'text', 'text'], ['likes', 'likes', 'json'], ['created_at', 'created_at', 'int']],
   },
 ];
 
@@ -81,8 +88,10 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE TABLE IF NOT EXISTS stores (
   store_id TEXT PRIMARY KEY, name TEXT NOT NULL, address TEXT NOT NULL, district TEXT NOT NULL, category TEXT NOT NULL,
-  queue_policy TEXT NOT NULL CHECK (queue_policy IN ('ALLOWED','NOT_ALLOWED')), rating REAL, review_count INTEGER,
-  wait_minutes INTEGER, queue_count INTEGER, hourly_wait TEXT, phone TEXT, hours TEXT, gradient TEXT, badge TEXT
+  queue_policy TEXT NOT NULL CHECK (queue_policy IN ('ALLOWED','CONDITIONAL','NOT_ALLOWED','UNVERIFIED')), rating REAL, review_count INTEGER,
+  wait_minutes INTEGER, queue_count INTEGER, hourly_wait TEXT, phone TEXT, hours TEXT, gradient TEXT, badge TEXT,
+  policy_note TEXT, policy_source TEXT CHECK (policy_source IN ('PARTNER','STORE_CONFIRMED','USER_REPORT')), policy_checked_at TEXT,
+  partner INTEGER, area TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS queue_requests (
   request_id TEXT PRIMARY KEY, no INTEGER NOT NULL UNIQUE,
@@ -91,7 +100,8 @@ CREATE TABLE IF NOT EXISTS queue_requests (
   payment_method TEXT NOT NULL, reward INTEGER NOT NULL, fee INTEGER NOT NULL, total INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('REQUESTED','MATCHED','WAITING','READY','COMPLETED','CANCELLED','FAILED','DISPUTED')),
   created_at INTEGER NOT NULL, queue_start_no INTEGER, queue_no INTEGER, eta_at INTEGER,
-  agent_confirmed INTEGER, customer_confirmed INTEGER, dispute_resolution TEXT
+  agent_confirmed INTEGER, customer_confirmed INTEGER, dispute_resolution TEXT,
+  arrival_proof INTEGER, preferred_agent_id TEXT REFERENCES users(user_id)
 );
 CREATE TABLE IF NOT EXISTS matches (
   match_id TEXT PRIMARY KEY,
@@ -114,7 +124,13 @@ CREATE TABLE IF NOT EXISTS reviews (
 );
 CREATE TABLE IF NOT EXISTS reports (
   report_id TEXT PRIMARY KEY, author_id TEXT NOT NULL REFERENCES users(user_id), target_id TEXT NOT NULL REFERENCES users(user_id),
-  request_id TEXT NOT NULL REFERENCES queue_requests(request_id), reason TEXT NOT NULL, created_at INTEGER NOT NULL
+  request_id TEXT NOT NULL REFERENCES queue_requests(request_id), reason TEXT NOT NULL, created_at INTEGER NOT NULL,
+  kind TEXT CHECK (kind IN ('PAYMENT_DISPUTE','SITE_ISSUE')), resolved INTEGER
+);
+CREATE TABLE IF NOT EXISTS posts (
+  post_id TEXT PRIMARY KEY, author_id TEXT NOT NULL REFERENCES users(user_id),
+  kind TEXT NOT NULL CHECK (kind IN ('REVIEW','BRAG','TIP')), store_id TEXT REFERENCES stores(store_id),
+  text TEXT NOT NULL, likes TEXT NOT NULL, created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS notices (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(user_id), text TEXT NOT NULL,
@@ -164,6 +180,15 @@ export function openStorage(file: string) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const sql = new DatabaseSync(file);
   sql.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
+  // 스키마 버전이 바뀌면(열 추가 등) 테이블을 다시 만든다 — 시연·사용자 테스트용 DB 라 초기 데이터로 다시 시작
+  const hasMeta = sql.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'meta'").get();
+  const oldSchema = hasMeta ? (sql.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string } | undefined)?.value : undefined;
+  if (oldSchema && Number(oldSchema) !== SCHEMA_VERSION) {
+    console.warn(`[storage] 스키마 버전 변경 (${oldSchema} → ${SCHEMA_VERSION}) — 테이블을 새로 만들고 초기 데이터로 시작합니다`);
+    sql.exec('PRAGMA foreign_keys = OFF;');
+    for (const name of ['sessions', 'credentials', ...TABLES.map((t) => t.name).reverse(), 'meta']) sql.exec(`DROP TABLE IF EXISTS ${name}`);
+    sql.exec('PRAGMA foreign_keys = ON;');
+  }
   sql.exec(DDL);
 
   // 마지막으로 저장한 행 (변경 감지용): 테이블 → (키 → 행 JSON)
@@ -259,10 +284,12 @@ export function openStorage(file: string) {
       }),
   };
 
-  /** 예전 JSON 파일(db.json / auth.json) 가져오기 — DB 가 비어 있을 때 1회. 원본 파일은 그대로 둔다 */
-  function importLegacy(dbJson: string, authJson: string): boolean {
+  /** 예전 JSON 파일(db.json / auth.json) 가져오기 — DB 가 비어 있을 때 1회. 원본 파일은 그대로 둔다.
+   *  데이터 버전이 현재(expectedVersion)와 다르면 형식이 달라 가져오지 않는다 (초기 데이터로 시작) */
+  function importLegacy(dbJson: string, authJson: string, expectedVersion: number): boolean {
     if (getMeta('db_version') || !existsSync(dbJson)) return false;
     const db = JSON.parse(readFileSync(dbJson, 'utf8')) as DB;
+    if (db.version !== expectedVersion) return false;
     saveDB(db);
     if (existsSync(authJson)) {
       const a = JSON.parse(readFileSync(authJson, 'utf8')) as {

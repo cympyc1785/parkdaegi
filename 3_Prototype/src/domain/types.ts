@@ -17,7 +17,17 @@ export type RequestStatus =
 /** 결제 상태 — 요청 상태와 별도 관리 (SSRD 3.1.3, FR-08) */
 export type PaymentStatus = 'AUTHORIZED' | 'CONFIRMED' | 'REFUNDED' | 'ON_HOLD';
 
-export type QueuePolicy = 'ALLOWED' | 'NOT_ALLOWED';
+/** 매장의 대기 교대(대행) 허용 정책 — 4단계 (SSRD v0.5 FR-02, 피드백 대응 A)
+ *  ALLOWED: 허용 · CONDITIONAL: 조건부 허용(policy_note 조건) · NOT_ALLOWED: 불허 · UNVERIFIED: 미확인 */
+export type QueuePolicy = 'ALLOWED' | 'CONDITIONAL' | 'NOT_ALLOWED' | 'UNVERIFIED';
+/** 정책 정보 출처 — 제휴 계약 / 매장 확인(전화·방문) / 사용자 제보 */
+export type PolicySource = 'PARTNER' | 'STORE_CONFIRMED' | 'USER_REPORT';
+
+/** 대행자 신뢰 장치 (피드백 대응 B) — 인증 단계는 이 값과 실적으로 계산 (agentTier) */
+export interface AgentVerification {
+  identity: boolean; // 본인인증 (Mock)
+  training: boolean; // 대행자 교육 이수 (교대 규칙·분쟁 대응)
+}
 
 export type StoreCategory = 'CAFE' | 'FOOD' | 'PARK' | 'HOSPITAL' | 'SHOPPING' | 'ETC';
 
@@ -28,7 +38,7 @@ export interface User {
   contact: string; // 이메일 (Prototype 간이 로그인 ID)
   status: 'ACTIVE' | 'SUSPENDED';
   /** 대행자 프로필 (정적 Mock 값) */
-  agentProfile?: { rating: number; totalJobs: number; successRate: number; regions: string[] };
+  agentProfile?: { rating: number; totalJobs: number; successRate: number; regions: string[]; verification?: AgentVerification };
 }
 
 export interface Store {
@@ -38,6 +48,15 @@ export interface Store {
   district: string;
   category: StoreCategory;
   queue_policy: QueuePolicy;
+  /** 정책 조건 (CONDITIONAL 일 때 등) */
+  policy_note?: string;
+  policy_source?: PolicySource;
+  /** 정책 확인일 YYYY-MM-DD */
+  policy_checked_at?: string;
+  /** 제휴 매장 여부 */
+  partner?: boolean;
+  /** 서비스 권역 (성수·홍대·강남 = 서비스 중, 그 외 = 오픈 예정) */
+  area: string;
   rating: number;
   reviewCount: number;
   /** Mock: 현재 예상 대기(분)·대기 인원·시간대별 대기 */
@@ -75,6 +94,10 @@ export interface QueueRequest {
   customer_confirmed?: boolean;
   /** 분쟁 처리 결과 (SSRD 미정의 → FEEDBACK.md) */
   dispute_resolution?: 'CONFIRMED' | 'REFUNDED';
+  /** 도착 인증 시 현장 사진·위치 증빙 (Mock) */
+  arrival_proof?: boolean;
+  /** 고객이 지정한 대행자 (재이용) — 지정된 대행자만 수락 가능 */
+  preferred_agent_id?: string;
 }
 
 export interface Match {
@@ -120,6 +143,10 @@ export interface Report {
   request_id: string;
   reason: string;
   created_at: number;
+  /** PAYMENT_DISPUTE: 고객 신고(분쟁·결제 보류) / SITE_ISSUE: 현장 분쟁 신고(대행자 → 운영자) */
+  kind?: 'PAYMENT_DISPUTE' | 'SITE_ISSUE';
+  /** 현장 분쟁 신고 처리 완료 */
+  resolved?: boolean;
 }
 
 /** 알림 (Mock — 푸시 대신 화면 내 토스트, FR-09 / IR-08) */
@@ -129,6 +156,17 @@ export interface Notice {
   text: string;
   request_id?: string;
   at: number;
+}
+
+/** 커뮤니티 게시글 — 웨이팅 후기·자랑·팁 (피드백 대응 D) */
+export interface Post {
+  post_id: string;
+  author_id: string;
+  kind: 'REVIEW' | 'BRAG' | 'TIP';
+  store_id?: string;
+  text: string;
+  likes: string[]; // 좋아요 누른 user_id
+  created_at: number;
 }
 
 export interface DB {
@@ -142,4 +180,5 @@ export interface DB {
   reviews: Review[];
   reports: Report[];
   notices: Notice[];
+  posts: Post[];
 }

@@ -68,11 +68,11 @@ describe('SQLite 저장소 (server/storage.ts)', () => {
     writeFileSync(join(sub, 'db.json'), JSON.stringify(db));
     writeFileSync(join(sub, 'auth.json'), JSON.stringify({ credentials: { c1: { salt, hash } }, sessions: { tok: { user_id: 'c1', expires: Date.now() + 60_000 } } }));
     const s = openStorage(join(sub, 'parkdaegi.db'));
-    expect(s.importLegacy(join(sub, 'db.json'), join(sub, 'auth.json'))).toBe(true);
+    expect(s.importLegacy(join(sub, 'db.json'), join(sub, 'auth.json'), db.version)).toBe(true);
     expect(s.loadDB()).toEqual(db);
     expect(s.auth.getCredential('c1')?.hash).toBe(hash);
     expect(s.auth.getSession('tok')?.user_id).toBe('c1');
-    expect(s.importLegacy(join(sub, 'db.json'), join(sub, 'auth.json'))).toBe(false); // 두 번째는 건너뜀
+    expect(s.importLegacy(join(sub, 'db.json'), join(sub, 'auth.json'), db.version)).toBe(false); // 두 번째는 건너뜀
     s.close();
   });
 });

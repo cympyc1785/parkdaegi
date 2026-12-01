@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { CustomerNav } from '../../components/RoleNav';
+import { PolicySource, StoreBadges } from '../../components/trust';
 import { Mock, ScreenTag } from '../../components/ui';
 import { activeRequestOf } from '../../data/selectors';
 import { useSessionUserId } from '../../data/session';
 import { useDB } from '../../data/store';
+import { POLICY_LABEL, isServiceArea, requestability } from '../../domain/policy';
+import { toast } from '../../lib/toast';
 import { HOURLY_RATE, MAX_HOURS_OPTIONS, calcPrice, recommendedHours, won } from '../../domain/pricing';
 import { CATEGORY_LABEL } from '../../lib/format';
 
@@ -19,7 +22,9 @@ export function StoreDetail() {
   const [hours, setHours] = useState(() => recommendedHours(store?.waitMinutes ?? 60));
   if (!store) return <Navigate to="/c" replace />;
 
-  const allowed = store.queue_policy === 'ALLOWED';
+  const able = requestability(store);
+  const allowed = able.ok;
+  const inArea = isServiceArea(store.area);
   const active = activeRequestOf(db, me);
   const price = calcPrice(hours);
   const maxBar = Math.max(...store.hourlyWait);
@@ -40,9 +45,7 @@ export function StoreDetail() {
           <div style={{ height: 200, borderRadius: 20, background: store.gradient, padding: 28, color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
             <div className="row" style={{ marginBottom: 8 }}>
               <span className="badge" style={{ background: 'rgba(255,255,255,.25)', color: '#fff' }}>{CATEGORY_LABEL[store.category]}</span>
-              <span className="badge" style={{ background: allowed ? '#00C851' : '#191F28', color: '#fff' }}>
-                {allowed ? '✓ 대기 교대 허용 매장' : '✕ 대행 불가 매장'}
-              </span>
+              <StoreBadges store={store} onDark />
             </div>
             <h1 style={{ fontSize: 28 }}>{store.name}</h1>
           </div>
@@ -54,16 +57,49 @@ export function StoreDetail() {
             <Info label="평균 대기시간" value={`${Math.round(store.hourlyWait.reduce((a, b) => a + b, 0) / store.hourlyWait.length)}분`} mock />
           </div>
 
-          <div className="card" style={{ background: allowed ? '#F0FBF4' : '#F7F8FA', boxShadow: 'none', border: `1.5px solid ${allowed ? '#B8EBCB' : 'var(--line)'}` }}>
-            <div className="card-title">대기 정책 안내 (queue_policy)</div>
-            {allowed ? (
+          <div
+            className="card"
+            style={{
+              boxShadow: 'none',
+              ...(allowed && store.queue_policy === 'CONDITIONAL'
+                ? { background: '#FFFBEB', border: '1.5px solid #FFE08A' }
+                : allowed
+                  ? { background: '#F0FBF4', border: '1.5px solid #B8EBCB' }
+                  : { background: '#F7F8FA', border: '1.5px solid var(--line)' }),
+            }}
+          >
+            <div className="between wrap" style={{ gap: 8, marginBottom: 10 }}>
+              <div className="card-title" style={{ margin: 0 }}>대행 허용 정보 · {inArea ? POLICY_LABEL[store.queue_policy] : '오픈 예정 지역'}</div>
+              <PolicySource store={store} />
+            </div>
+            {!inArea ? (
+              <div style={{ fontSize: 14, color: 'var(--text-2)' }}>
+                {store.area} 지역은 아직 서비스 전입니다. 현재 <b>성수 · 홍대 · 강남</b>에서 먼저 운영하며, 지역별로 매장 정책을 확인한 뒤 순차 오픈합니다.
+              </div>
+            ) : store.queue_policy === 'ALLOWED' ? (
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.8, color: 'var(--text-2)' }}>
                 <li>대기 교대 허용 매장 — 대행자가 줄 서는 중 고객이 합류할 수 있습니다</li>
                 <li>입장 전 고객 도착 시 순번 양도 가능</li>
+                {store.partner && <li><b>🤝 제휴 매장</b> — 매장과 대행 운영 방식을 직접 협의했습니다 (현장 분쟁 시 매장 직원이 확인)</li>}
               </ul>
-            ) : (
+            ) : store.queue_policy === 'CONDITIONAL' ? (
+              <div style={{ fontSize: 14, color: 'var(--text-2)' }}>
+                조건을 지키는 경우에만 대행이 허용됩니다.
+                <div style={{ marginTop: 8, background: '#FFF3CD', color: '#6B4E00', borderRadius: 8, padding: '8px 12px' }}>조건: {store.policy_note}</div>
+              </div>
+            ) : store.queue_policy === 'NOT_ALLOWED' ? (
               <div style={{ fontSize: 14, color: 'var(--text-2)' }}>
                 이 매장은 대기 교대·대리 대기를 허용하지 않아 <b>대행 요청이 불가</b>합니다 (운영 전제 PR-07).
+                {store.policy_note && <div className="small muted" style={{ marginTop: 6 }}>매장 안내: {store.policy_note}</div>}
+              </div>
+            ) : (
+              <div style={{ fontSize: 14, color: 'var(--text-2)' }}>
+                아직 매장의 대행 허용 여부를 확인하지 못했습니다. 확인 전에는 분쟁 방지를 위해 <b>요청을 받지 않습니다</b>.
+                <div style={{ marginTop: 10 }}>
+                  <button className="btn btn-weak btn-sm" onClick={() => toast('📝 정책 정보 제보가 접수되었습니다. 매장 확인 후 반영됩니다 (Mock)')}>
+                    이 매장 정책 제보하기 <Mock />
+                  </button>
+                </div>
               </div>
             )}
             <div className="xs muted" style={{ marginTop: 10 }}>※ 대기 정책·대기 시간은 시연용 가정값이며 실제 매장의 정책·현황과 무관합니다.</div>
@@ -130,8 +166,14 @@ export function StoreDetail() {
               disabled={!allowed || !!active}
               onClick={() => nav(`/c/stores/${store.store_id}/request?hours=${hours}`)}
             >
-              {allowed ? '대행 요청하기' : '대행 불가 매장'}
+              {allowed ? '대행 요청하기' : !inArea ? '오픈 예정 지역' : '요청 불가 매장'}
             </button>
+            {!allowed && <div className="xs muted" style={{ textAlign: 'center' }}>{able.reason}</div>}
+            {!inArea && (
+              <button className="btn btn-outline btn-block" onClick={() => toast(`🔔 ${store.area} 지역 오픈 알림을 신청했습니다 (Mock)`)}>
+                {store.area} 오픈 알림 신청 <Mock />
+              </button>
+            )}
             <div className="xs muted" style={{ textAlign: 'center' }}>카카오페이 · 신용카드 결제 지원 (Mock)</div>
           </div>
         </aside>

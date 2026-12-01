@@ -1,3 +1,4 @@
+import { requestability } from './policy';
 import { calcPrice } from './pricing';
 import {
   STATUS_LABEL,
@@ -7,7 +8,7 @@ import {
   isActive,
   paymentEffect,
 } from './stateMachine';
-import type { DB, PaymentStatus, QueueRequest, RequestStatus, Role } from './types';
+import type { AgentVerification, DB, PaymentStatus, Post, QueueRequest, RequestStatus, Role } from './types';
 
 // 비즈니스 규칙 (Backend API 역할을 대신하는 순수 함수).
 // 모든 함수는 전달받은 db 를 직접 변경한다 — store.ts 가 복사본을 넘기고 저장한다.
@@ -82,6 +83,8 @@ export interface CreateRequestInput {
   party: number;
   memo: string;
   method: 'KAKAOPAY' | 'CARD';
+  /** 재이용: 이 대행자만 수락 가능 (선택) */
+  preferredAgentId?: string;
 }
 
 export function validateRequestInput(i: Partial<CreateRequestInput>): string[] {
@@ -99,7 +102,14 @@ export function createRequest(db: DB, input: CreateRequestInput, now: number): Q
   if (errors.length) throw new DomainError(errors[0]);
   const store = db.stores.find((s) => s.store_id === input.storeId);
   if (!store) throw new DomainError('매장을 찾을 수 없습니다.');
-  if (store.queue_policy !== 'ALLOWED') throw new DomainError('대기 교대가 허용되지 않는 매장입니다 (PR-07).');
+  const can = requestability(store); // 서비스 권역 + 대행 허용/조건부 허용 매장만 (FR-02, PR-07)
+  if (!can.ok) throw new DomainError(`${can.reason}.`);
+  let preferred: string | undefined;
+  if (input.preferredAgentId) {
+    const a = db.users.find((u) => u.user_id === input.preferredAgentId);
+    if (!a || a.role !== 'AGENT' || a.status !== 'ACTIVE') throw new DomainError('지정한 대행자에게 요청할 수 없습니다.');
+    preferred = a.user_id;
+  }
   if (db.requests.some((r) => r.customer_id === input.customerId && isActive(r.status))) {
     throw new DomainError('이미 진행 중인 대행 요청이 있습니다.');
   }
@@ -110,6 +120,7 @@ export function createRequest(db: DB, input: CreateRequestInput, now: number): Q
     desired_date: input.date, desired_time: input.time, max_hours: input.hours, party_size: input.party,
     memo: input.memo.trim(), payment_method: input.method,
     reward: price.reward, fee: price.fee, total: price.total, status: 'REQUESTED', created_at: now,
+    ...(preferred ? { preferred_agent_id: preferred } : {}),
   };
   db.requests.push(req);
   db.payments.push({
@@ -117,9 +128,11 @@ export function createRequest(db: DB, input: CreateRequestInput, now: number): Q
     settled: false, history: [{ status: 'AUTHORIZED', timestamp: now, note: `${price.total.toLocaleString()}원 선승인` }],
   });
   log(db, req, '고객 요청 생성 · 결제 승인(Mock)', 'CUSTOMER', now);
-  db.users
-    .filter((u) => u.role === 'AGENT' && u.status === 'ACTIVE')
-    .forEach((u) => notify(db, u.user_id, `새 대행 요청 · ${store.name} (${input.hours}시간)`, now, req.request_id));
+  if (preferred) notify(db, preferred, `회원님을 지정한 재이용 요청 · ${store.name} (${input.hours}시간)`, now, req.request_id);
+  else
+    db.users
+      .filter((u) => u.role === 'AGENT' && u.status === 'ACTIVE')
+      .forEach((u) => notify(db, u.user_id, `새 대행 요청 · ${store.name} (${input.hours}시간)`, now, req.request_id));
   return req;
 }
 
@@ -132,6 +145,9 @@ export function acceptRequest(db: DB, requestId: string, agentId: string, now: n
   if (req.status !== 'REQUESTED' || findMatch(db, requestId)) {
     throw new DomainError('이미 다른 대행자에게 매칭된 요청입니다.');
   }
+  if (req.preferred_agent_id && req.preferred_agent_id !== agentId) throw new DomainError('고객이 다른 대행자를 지정한 요청입니다.');
+  // 신뢰 장치: 본인인증을 마친 대행자만 수락 가능 (피드백 대응 B)
+  if (!agent.agentProfile?.verification?.identity) throw new DomainError('본인인증을 완료해야 요청을 수락할 수 있습니다.');
   db.matches.push({ match_id: uid('m', now), request_id: requestId, agent_id: agentId, accepted_at: now });
   transition(db, req, 'MATCHED', `${agent.nickname} 대행자 매칭 완료`, 'AGENT', now);
   notify(db, req.customer_id, `대행자 ${agent.nickname}님이 요청을 수락했어요 (MATCHED)`, now, requestId);
@@ -242,7 +258,7 @@ export function reportRequest(db: DB, requestId: string, customerId: string, rea
   if (!reason.trim()) throw new DomainError('신고 사유를 입력하세요.');
   const m = findMatch(db, requestId)!;
   transition(db, req, 'DISPUTED', `고객 신고 접수 · 결제 확정 보류 — "${reason.trim()}"`, 'CUSTOMER', now);
-  db.reports.push({ report_id: uid('rp', now), author_id: customerId, target_id: m.agent_id, request_id: requestId, reason: reason.trim(), created_at: now });
+  db.reports.push({ report_id: uid('rp', now), author_id: customerId, target_id: m.agent_id, request_id: requestId, reason: reason.trim(), created_at: now, kind: 'PAYMENT_DISPUTE' });
   db.users.filter((u) => u.role === 'ADMIN').forEach((u) => notify(db, u.user_id, `신고 접수 #${req.no} · 분쟁 처리 필요`, now, requestId));
   notify(db, m.agent_id, `#${req.no} 거래에 신고가 접수되어 정산이 보류되었습니다 (ON_HOLD)`, now, requestId);
 }
@@ -277,6 +293,71 @@ export function runSettlement(db: DB, agentId: string, now: number): number {
   }
   if (count) notify(db, agentId, `${count}건 정산 지급 완료 (Mock)`, now);
   return count;
+}
+
+// ───────── 피드백 대응 B: 대행자 신뢰 장치 ─────────
+/** 대행자 인증 (Mock) — 본인인증 / 교육 이수(교대 규칙·현장 분쟁 대응) */
+export function verifyAgent(db: DB, agentId: string, step: keyof AgentVerification, now: number) {
+  const a = db.users.find((u) => u.user_id === agentId);
+  if (!a || a.role !== 'AGENT' || !a.agentProfile) throw new DomainError('대행자만 인증할 수 있습니다.');
+  if (step !== 'identity' && step !== 'training') throw new DomainError('알 수 없는 인증 단계입니다.');
+  if (step === 'training' && !a.agentProfile.verification?.identity) throw new DomainError('본인인증을 먼저 완료하세요.');
+  a.agentProfile.verification = { identity: false, training: false, ...a.agentProfile.verification, [step]: true };
+  notify(db, agentId, step === 'identity' ? '본인인증이 완료되었습니다 — 이제 요청을 수락할 수 있어요' : '대행자 교육 이수 완료 — 인증 대행자 배지가 부여되었습니다', now);
+}
+
+/** 도착 시 현장 사진·위치 증빙 첨부 (Mock) */
+export function attachArrivalProof(db: DB, requestId: string, agentId: string, now: number) {
+  const req = findRequest(db, requestId);
+  requireAgent(db, req, agentId);
+  if (req.status !== 'MATCHED' && req.status !== 'WAITING') throw new DomainError('도착 전후에만 현장 증빙을 첨부할 수 있습니다.');
+  if (req.arrival_proof) throw new DomainError('이미 현장 증빙을 첨부했습니다.');
+  req.arrival_proof = true;
+  log(db, req, '현장 사진·위치 증빙 첨부 (Mock)', 'AGENT', now);
+}
+
+// ───────── 피드백 대응 C: 현장 분쟁 신고 ─────────
+export function reportSiteIssue(db: DB, requestId: string, agentId: string, reason: string, now: number) {
+  const req = findRequest(db, requestId);
+  requireAgent(db, req, agentId);
+  if (!['MATCHED', 'WAITING', 'READY'].includes(req.status)) throw new DomainError('진행 중인 대행에서만 현장 분쟁을 신고할 수 있습니다.');
+  if (!reason.trim()) throw new DomainError('상황을 선택하거나 입력하세요.');
+  db.reports.push({
+    report_id: uid('rs', now), author_id: agentId, target_id: req.customer_id, request_id: requestId,
+    reason: reason.trim(), created_at: now, kind: 'SITE_ISSUE', resolved: false,
+  });
+  log(db, req, `현장 분쟁 신고 — "${reason.trim()}" (운영자 확인 중)`, 'AGENT', now);
+  db.users.filter((u) => u.role === 'ADMIN').forEach((u) => notify(db, u.user_id, `현장 분쟁 신고 #${req.no} · 확인 필요`, now, requestId));
+  notify(db, req.customer_id, '현장 상황 공유: 대행자가 운영자에게 현장 분쟁을 신고했어요. 진행 상황을 알려드릴게요', now, requestId);
+}
+
+export function resolveSiteIssue(db: DB, reportId: string, now: number) {
+  const r = db.reports.find((x) => x.report_id === reportId);
+  if (!r || r.kind !== 'SITE_ISSUE') throw new DomainError('현장 분쟁 신고를 찾을 수 없습니다.');
+  if (r.resolved) throw new DomainError('이미 처리된 신고입니다.');
+  r.resolved = true;
+  const req = findRequest(db, r.request_id);
+  log(db, req, '운영자 현장 분쟁 확인 처리 (매장 안내·중재 완료)', 'ADMIN', now);
+  notify(db, r.author_id, `#${req.no} 현장 분쟁 신고가 처리되었습니다`, now, req.request_id);
+}
+
+// ───────── 피드백 대응 D: 커뮤니티 ─────────
+export function createPost(db: DB, authorId: string, input: { kind: Post['kind']; storeId?: string; text: string }, now: number): Post {
+  const u = db.users.find((x) => x.user_id === authorId);
+  if (!u || u.role === 'ADMIN') throw new DomainError('고객·대행자만 글을 쓸 수 있습니다.');
+  if (!['REVIEW', 'BRAG', 'TIP'].includes(input.kind)) throw new DomainError('글 종류를 선택하세요.');
+  const text = input.text.trim();
+  if (text.length < 5 || text.length > 300) throw new DomainError('내용은 5~300자로 입력하세요.');
+  if (input.storeId && !db.stores.some((s) => s.store_id === input.storeId)) throw new DomainError('매장을 찾을 수 없습니다.');
+  const post: Post = { post_id: uid('po', now), author_id: authorId, kind: input.kind, text, likes: [], created_at: now, ...(input.storeId ? { store_id: input.storeId } : {}) };
+  db.posts.push(post);
+  return post;
+}
+
+export function toggleLike(db: DB, postId: string, userId: string) {
+  const p = db.posts.find((x) => x.post_id === postId);
+  if (!p) throw new DomainError('게시글을 찾을 수 없습니다.');
+  p.likes = p.likes.includes(userId) ? p.likes.filter((x) => x !== userId) : [...p.likes, userId];
 }
 
 export { userName };
