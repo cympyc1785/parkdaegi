@@ -1,0 +1,23 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# 큰 파일 · 외부 자료 (저장소에 넣지 않음)
+# - Reference: 과제 샘플 (약 180MB)
+# - 2_UI_UX PDF: 같은 내용의 HTML 로 대체
+# - 5_Demo_Video/out: 영상(mp4)·음성·QR — npm run record / node qr.mjs 로 다시 생성
+Reference/
+*.zip
+2_UI_UX/*.pdf
+5_Demo_Video/out/
+
+# 다시 설치·생성되는 것
+# - server-data: 로컬 SQLite DB (실행 시 자동 생성)
+node_modules/
+.venv/
+__pycache__/
+dist/
+dist-server/
+server-data/
+*.tsbuildinfo
+.wrangler/

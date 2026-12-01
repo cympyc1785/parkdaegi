@@ -1,0 +1,31 @@
+@startuml 09_layered
+!include _style.iuml
+title 3.1 Architectural View — 계층 구조 (목표 시스템 ↔ Prototype 구현)
+skinparam rectangleBorderColor #3182F6
+skinparam rectangleBackgroundColor #FFFFFF
+
+rectangle "① Presentation 계층" as L1 #EBF3FF {
+  rectangle "목표: React SPA (고객/대행자/관리자 웹)\nPrototype: src/screens/*, src/components/*" as L1a
+}
+rectangle "② Application / API 계층" as L2 #F0FBF4 {
+  rectangle "목표: Backend REST API + WebSocket (C-10~C-17)\nPrototype: src/domain/actions.ts (유스케이스 함수)" as L2a
+}
+rectangle "③ Domain 계층" as L3 #FFF8E1 {
+  rectangle "목표·Prototype 공통: 상태 전이 규칙, 고정가 계산, 엔터티 타입\nsrc/domain/stateMachine.ts · pricing.ts · types.ts" as L3a
+}
+rectangle "④ Data 계층" as L4 #F7F8FA {
+  rectangle "목표: RDBMS (PostgreSQL 제안) + 트랜잭션·행 잠금\nPrototype: src/data/store.ts (localStorage) · seed.ts" as L4a
+}
+rectangle "⑤ Integration 계층" as L5 #FDECEC {
+  rectangle "목표: PG · 지도 · 푸시 · AI 예측 어댑터\nPrototype: Mock (상태만 관리, 토스트 알림)" as L5a
+}
+L1 -down-> L2 : REST (HTTPS)\n실시간: WebSocket/폴링
+L2 -down-> L3
+L2 -down-> L4
+L2 -right-> L5
+note right of L1
+  실시간 동기화
+  목표: 서버 → 클라이언트 푸시
+  Prototype: storage 이벤트(탭 간)
+end note
+@enduml

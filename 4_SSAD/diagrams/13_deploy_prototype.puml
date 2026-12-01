@@ -1,0 +1,30 @@
+@startuml 13_deploy_prototype
+!include _style.iuml
+title 3.5 Configuration — Prototype 배포 구성 (현재)
+node "개발/시연 PC (macOS)" as Dev {
+  node "Node.js 26 · npm" as Node {
+    component "Vite 5.4 dev server\nlocalhost:5173" as Vite
+  }
+  node "브라우저 (Chrome)" as Br {
+    artifact "탭 A: 고객" as TA
+    artifact "탭 B: 대행자" as TB
+    artifact "탭 C: 관리자" as TC
+    database "localStorage\n'parkdaegi:db'" as LS
+    collections "sessionStorage\n(탭별 로그인)" as SS
+  }
+}
+node "정적 호스팅 (선택)\nGitHub Pages 등" as GH {
+  artifact "dist/ (npm run build)" as D
+}
+Vite --> TA : HTTP
+Vite --> TB
+Vite --> TC
+TA --> LS : 읽기/쓰기
+TB --> LS
+TC --> LS
+LS ..> TA : storage 이벤트\n(탭 간 실시간 동기화)
+LS ..> TB
+LS ..> TC
+TA --> SS
+D ..> Br : HTTPS (배포 시)
+@enduml

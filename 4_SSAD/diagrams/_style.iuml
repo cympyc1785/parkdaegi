@@ -1,0 +1,30 @@
+' 한글 글꼴: 환경 변수 PLANTUML_FONT (없으면 macOS 글꼴)
+' - build.py 로 빌드하면 OS에 맞게 자동 지정 (Windows → Malgun Gothic, macOS → Apple SD Gothic Neo)
+' - PlantUML은 보안상 PLANTUML_* 환경 변수만 읽을 수 있어 OS 자동 감지는 build.py가 담당
+!$font = %getenv("PLANTUML_FONT")
+!if %strlen($font) == 0
+!$font = "Apple SD Gothic Neo"
+!endif
+skinparam defaultFontName $font
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam ArrowColor #4E5968
+skinparam componentBorderColor #3182F6
+skinparam componentBackgroundColor #EBF3FF
+skinparam packageBorderColor #B0B8C1
+skinparam databaseBackgroundColor #F7F8FA
+skinparam actorBorderColor #191F28
+skinparam noteBackgroundColor #FFF8E1
+skinparam noteBorderColor #FFB800
+skinparam classBackgroundColor #FFFFFF
+skinparam classBorderColor #3182F6
+skinparam stateBackgroundColor #EBF3FF
+skinparam stateBorderColor #3182F6
+skinparam sequenceParticipantBackgroundColor #EBF3FF
+skinparam sequenceParticipantBorderColor #3182F6
+skinparam sequenceLifeLineBorderColor #B0B8C1
+skinparam usecaseBackgroundColor #EBF3FF
+skinparam usecaseBorderColor #3182F6
+skinparam nodeBackgroundColor #F7F8FA
+set separator none

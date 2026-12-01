@@ -1,0 +1,53 @@
+@startuml 02_usecase
+!include _style.iuml
+title 2.2 Use Case Diagram
+left to right direction
+actor "고객\n(Customer)" as Cu
+actor "대행자\n(Agent)" as Ag
+actor "관리자\n(Admin)" as Ad
+actor "시스템 스케줄러" as Sys
+
+rectangle "박대기" {
+  usecase "UC-01 로그인·역할 분기\n(FR-01)" as UC01
+  usecase "UC-02 매장 검색·선택\n(FR-02)" as UC02
+  usecase "UC-03 대행 요청 작성\n+ 결제 승인 (FR-03)" as UC03
+  usecase "UC-04 매칭·대기 현황 조회\n(FR-05, FR-06)" as UC04
+  usecase "UC-05 합류·완료 확인\n(FR-07)" as UC05
+  usecase "UC-06 요청 취소\n(FR-09)" as UC06
+  usecase "UC-07 리뷰 작성 (FR-09)" as UC07
+  usecase "UC-08 신고 (FR-09)" as UC08
+  usecase "UC-09 요청 탐색·수락\n(FR-04, FR-05)" as UC09
+  usecase "UC-10 도착 인증 (FR-07)" as UC10
+  usecase "UC-11 순번·예상시각 갱신\n(FR-06)" as UC11
+  usecase "UC-12 합류 준비·입장 완료\n(FR-07)" as UC12
+  usecase "UC-13 정산 조회 (FR-08)" as UC13
+  usecase "UC-14 거래 모니터링·StatusLog\n(FR-12)" as UC14
+  usecase "UC-15 분쟁 처리 (FR-12)" as UC15
+  usecase "UC-16 사용자 이용 정지 (FR-12)" as UC16
+  usecase "UC-17 시간 초과 처리\n(FAILED)" as UC17
+  usecase "UC-18 공동 대리구매\n(FR-10 · 확장)" as UC18
+}
+Cu --> UC01
+Cu --> UC02
+Cu --> UC03
+Cu --> UC04
+Cu --> UC05
+Cu --> UC06
+Cu --> UC07
+Cu --> UC08
+Cu --> UC18
+Ag --> UC01
+Ag --> UC09
+Ag --> UC10
+Ag --> UC11
+Ag --> UC12
+Ag --> UC06
+Ag --> UC13
+Ad --> UC01
+Ad --> UC14
+Ad --> UC15
+Ad --> UC16
+Sys --> UC17
+UC03 ..> UC02 : <<include>>
+UC15 ..> UC14 : <<include>>
+@enduml

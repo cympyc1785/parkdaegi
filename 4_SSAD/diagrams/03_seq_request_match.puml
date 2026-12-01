@@ -1,0 +1,44 @@
+@startuml 03_seq_request_match
+!include _style.iuml
+title 2.2 Sequence ① 대행 요청 → 결제 승인 → 매칭 (FR-03, FR-04, FR-05)
+actor 고객 as Cu
+participant "C-01 고객 웹" as CW
+participant "C-12 요청·매칭" as RM
+participant "C-18 도메인 코어" as Core
+participant "C-14 결제·정산" as Pay
+participant "E-02 결제 PG\n(Mock)" as PG
+participant "C-15 알림" as Noti
+database "C-20 DB" as DB
+participant "C-02 대행자 웹" as AW
+actor 대행자 as Ag
+
+Cu -> CW : 날짜·시간·최대 시간·인원 입력
+CW -> CW : 필수값 검증, 고정가 표시\n(₩15,000 × N + 10%)
+Cu -> CW : [결제 승인하고 요청하기]
+CW -> RM : POST /requests
+RM -> Core : calcPrice(hours), 매장 queue_policy 확인
+alt 대행 불가 매장 또는 진행 중 요청 있음
+  RM --> CW : 409 거부
+else 정상
+  RM -> Pay : authorize(total)
+  Pay -> PG : 승인 요청
+  PG --> Pay : 승인
+  Pay -> DB : Payment(AUTHORIZED)
+  RM -> DB : QueueRequest(REQUESTED) + StatusLog
+  RM -> Noti : 새 요청 알림 (대행자)
+  RM --> CW : 201 Created
+  Noti --> AW : 새 대행 요청
+end
+Ag -> AW : [수락하기]
+AW -> RM : POST /requests/{id}/accept
+RM -> DB : 요청 행 잠금 (SELECT … FOR UPDATE)
+alt 이미 매칭됨 (LR-03)
+  RM --> AW : 409 이미 매칭된 요청
+else REQUESTED
+  RM -> Core : canTransition(REQUESTED → MATCHED)
+  RM -> DB : Match 생성, status=MATCHED, StatusLog
+  RM -> Noti : 고객에게 MATCHED 알림
+  RM --> AW : 200
+  Noti --> CW : MATCHED (화면 자동 전환 UI-05)
+end
+@enduml

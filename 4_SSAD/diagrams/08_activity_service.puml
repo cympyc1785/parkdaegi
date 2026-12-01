@@ -1,0 +1,42 @@
+@startuml 08_activity_service
+!include _style.iuml
+title 2.3 Enterprise Model — 서비스 업무 흐름
+|고객|
+start
+:로그인 (UI-01);
+:매장 검색·선택 (UI-02, 03);
+if (대기 교대 허용 매장?) then (아니오)
+  :요청 불가 안내;
+  stop
+endif
+:요청 작성 + 결제 승인 (UI-04);
+|대행자|
+:요청 탐색·수락 (UI-08);
+:현장 도착 인증 → WAITING (UI-09);
+repeat
+  :순번·예상 입장시각 갱신;
+  |고객|
+  :대기 현황 확인·이동 (UI-06);
+  |대행자|
+repeat while (입장 임박?) is (아니오)
+:합류 준비 → READY;
+fork
+  :입장 완료 처리;
+fork again
+  |고객|
+  :합류·완료 확인;
+end fork
+|시스템|
+:COMPLETED · 결제 확정;
+:정산 예정 등록 (UI-10);
+|고객|
+if (문제 있음?) then (예)
+  :신고 → DISPUTED;
+  |관리자|
+  :분쟁 처리 (확정/환불) (UI-11);
+else (아니오)
+  |고객|
+  :리뷰 작성 (UI-07);
+endif
+stop
+@enduml

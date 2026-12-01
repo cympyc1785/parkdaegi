@@ -1,0 +1,156 @@
+import { useState } from 'react';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { CustomerNav } from '../../components/RoleNav';
+import { Mock, ScreenTag } from '../../components/ui';
+import { ymd } from '../../data/seed';
+import { useSessionUserId } from '../../data/session';
+import { commit, useDB } from '../../data/store';
+import { createRequest, validateRequestInput } from '../../domain/actions';
+import { HOURLY_RATE, MAX_HOURS_OPTIONS, calcPrice, won } from '../../domain/pricing';
+import { fmtDesired } from '../../lib/format';
+import { run } from '../../lib/toast';
+
+/** UI-04 대행 요청 작성 · FR-03 */
+export function RequestForm() {
+  const { storeId } = useParams();
+  const [params] = useSearchParams();
+  const db = useDB();
+  const nav = useNavigate();
+  const me = useSessionUserId()!;
+  const store = db.stores.find((s) => s.store_id === storeId);
+
+  const today = ymd(Date.now());
+  const [date, setDate] = useState(ymd(Date.now() + 86_400_000));
+  const [time, setTime] = useState('10:00');
+  const [hours, setHours] = useState(() => {
+    const h = Number(params.get('hours'));
+    return h >= 1 && h <= 4 ? h : 1;
+  });
+  const [party, setParty] = useState(2);
+  const [memo, setMemo] = useState('');
+  const [method, setMethod] = useState<'KAKAOPAY' | 'CARD'>('KAKAOPAY');
+  const [errors, setErrors] = useState<string[]>([]);
+
+  if (!store) return <Navigate to="/c" replace />;
+  const price = calcPrice(hours);
+
+  const submit = () => {
+    const input = { customerId: me, storeId: store.store_id, date, time, hours, party, memo, method };
+    const errs = validateRequestInput(input);
+    if (date && date < today) errs.push('희망 날짜는 오늘 이후여야 합니다.');
+    setErrors(errs);
+    if (errs.length) return;
+    let id = '';
+    const ok = run(() => {
+      id = commit((d, now) => createRequest(d, input, now)).request_id;
+    }, `결제 승인 완료(Mock) · ${won(price.total)} — 대행자를 찾고 있어요`);
+    if (ok) nav(`/c/requests/${id}`);
+  };
+
+  return (
+    <>
+      <CustomerNav
+        left={
+          <span className="small muted">
+            <button className="nav-link" onClick={() => nav(`/c/stores/${store.store_id}`)}>← {store.name}</button> › <b style={{ color: 'var(--text)' }}>대행 요청 작성</b>
+          </span>
+        }
+      />
+      <div className="page page-pad">
+        <div className="col grow scroll" style={{ gap: 20 }}>
+          <div>
+            <h1 style={{ fontSize: 24 }}>대행 요청 작성</h1>
+            <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>요청 사항을 입력하면 근처 대행자와 매칭됩니다</div>
+          </div>
+
+          <div className="card between">
+            <div className="row" style={{ gap: 14 }}>
+              <div style={{ width: 52, height: 52, borderRadius: 14, background: store.gradient }} />
+              <div>
+                <div className="bold" style={{ fontSize: 16 }}>{store.name}</div>
+                <div className="small muted">{store.address} · 현재 대기 약 {store.waitMinutes}분 <Mock /></div>
+              </div>
+            </div>
+            <button className="btn btn-sm btn-outline" onClick={() => nav('/c')}>변경</button>
+          </div>
+
+          <div className="card col" style={{ gap: 22 }}>
+            <div className="grid-2" style={{ gap: 16 }}>
+              <label className="field">
+                <span className="label">희망 날짜 *</span>
+                <input className="input" type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} />
+              </label>
+              <label className="field">
+                <span className="label">희망 시작 시간 *</span>
+                <input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+              </label>
+            </div>
+
+            <div className="field">
+              <span className="label">최대 대행 시간 *</span>
+              <span className="small muted">설정한 시간 내 입장하지 못하면 자동 종료됩니다 (FAILED · 결제 승인 취소)</span>
+              <div className="row" style={{ marginTop: 4 }}>
+                {MAX_HOURS_OPTIONS.map((h) => (
+                  <button key={h} className={`opt${hours === h ? ' on' : ''}`} onClick={() => setHours(h)}>{h}시간</button>
+                ))}
+              </div>
+            </div>
+
+            <div className="field">
+              <span className="label">입장 인원 *</span>
+              <div className="stepper-num" style={{ width: 220 }}>
+                <button onClick={() => setParty((p) => Math.max(1, p - 1))} aria-label="인원 감소">−</button>
+                <div className="val">{party}명</div>
+                <button onClick={() => setParty((p) => Math.min(6, p + 1))} aria-label="인원 증가">+</button>
+              </div>
+              <span className="xs muted">최대 6명</span>
+            </div>
+
+            <label className="field">
+              <span className="label">요청 메모 (선택)</span>
+              <textarea className="textarea" maxLength={100} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="대행자에게 전달할 사항 (예: 창가 자리 선호)" />
+              <span className="xs muted" style={{ textAlign: 'right' }}>{memo.length}/100</span>
+            </label>
+
+            <div className="field">
+              <span className="label">결제 수단 <Mock /></span>
+              <div className="row">
+                <button className={`opt${method === 'KAKAOPAY' ? ' on' : ''}`} onClick={() => setMethod('KAKAOPAY')}>카카오페이</button>
+                <button className={`opt${method === 'CARD' ? ' on' : ''}`} onClick={() => setMethod('CARD')}>신용/체크카드</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside className="side-360 col">
+          <div className="card col" style={{ gap: 12 }}>
+            <div className="card-title" style={{ margin: 0 }}>요청 요약</div>
+            <div className="kv"><span>매장</span><span>{store.name}</span></div>
+            <div className="kv"><span>희망 일시</span><span>{date && time ? fmtDesired(date, time) : '-'}</span></div>
+            <div className="kv"><span>최대 시간</span><span>{hours}시간</span></div>
+            <div className="kv"><span>입장 인원</span><span>{party}명</span></div>
+            <div className="kv"><span>결제 수단</span><span>{method === 'KAKAOPAY' ? '카카오페이' : '신용/체크카드'}</span></div>
+            <div className="divider" />
+            <div className="small bold">결제 금액 계산 (고정가)</div>
+            <div className="kv"><span>기본 대행비 ({won(HOURLY_RATE)} × {hours}시간)</span><span>{won(price.reward)}</span></div>
+            <div className="kv"><span>수수료 (10%, 고객 부담)</span><span>{won(price.fee)}</span></div>
+            <div className="kv"><span className="bold" style={{ color: 'var(--text)' }}>고객 결제액</span><span className="blue" style={{ fontSize: 20 }}>{won(price.total)}</span></div>
+            <div className="kv"><span>대행자 수령액</span><span>{won(price.reward)}</span></div>
+            {errors.length > 0 && (
+              <div className="error">
+                {errors.map((e) => <div key={e}>• {e}</div>)}
+              </div>
+            )}
+            <button className="btn btn-primary btn-lg btn-block" onClick={submit}>결제 승인하고 요청하기</button>
+            <div className="xs muted" style={{ textAlign: 'center' }}>완료 시 결제 확정 · 취소 시 승인 취소 <Mock /></div>
+            <div className="small muted" style={{ lineHeight: 1.8 }}>
+              ✅ 매칭 전 취소 시 전액 승인 취소
+              <br />✅ 대행 완료(COMPLETED) 시점에 결제 확정
+            </div>
+          </div>
+        </aside>
+      </div>
+      <ScreenTag ui="UI-04" fr="FR-03" />
+    </>
+  );
+}

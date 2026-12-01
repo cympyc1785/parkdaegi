@@ -1,0 +1,149 @@
+@startuml 11_class
+!include _style.iuml
+title 3.4 Class Diagram — 도메인 모델과 서비스
+skinparam classAttributeIconSize 0
+
+package "Domain Model (src/domain/types.ts)" {
+  enum RequestStatus {
+    REQUESTED
+    MATCHED
+    WAITING
+    READY
+    COMPLETED
+    CANCELLED
+    FAILED
+    DISPUTED
+  }
+  enum PaymentStatus {
+    AUTHORIZED
+    CONFIRMED
+    REFUNDED
+    ON_HOLD
+  }
+  enum Role {
+    CUSTOMER
+    AGENT
+    ADMIN
+  }
+  class User {
+    +user_id
+    +role : Role
+    +nickname
+    +contact
+    +status
+  }
+  class AgentProfile {
+    +rating
+    +totalJobs
+    +successRate
+    +regions[]
+  }
+  class Store {
+    +store_id
+    +name
+    +queue_policy
+    +waitMinutes
+  }
+  class QueueRequest {
+    +request_id
+    +no
+    +desired_date / desired_time
+    +max_hours
+    +party_size
+    +reward / fee / total
+    +status : RequestStatus
+    +queue_no / eta_at
+    +agent_confirmed / customer_confirmed
+    +dispute_resolution
+  }
+  class Match {
+    +agent_id
+    +accepted_at
+  }
+  class StatusLog {
+    +status
+    +timestamp
+    +note
+    +actor
+  }
+  class Payment {
+    +amount
+    +payment_status : PaymentStatus
+    +settled
+    +history[]
+  }
+  class Review {
+    +rating
+    +tags[]
+  }
+  class Report {
+    +reason
+  }
+}
+
+package "Domain Core" {
+  class StateMachine <<stateMachine.ts>> {
+    +REQUEST_TRANSITIONS
+    +PAYMENT_TRANSITIONS
+    +canTransition(from, to) : bool
+    +canTransitionPayment(from, to) : bool
+    +paymentEffect(to) : PaymentStatus
+  }
+  class Pricing <<pricing.ts>> {
+    +HOURLY_RATE = 15000
+    +FEE_RATE = 0.1
+    +calcPrice(hours) : Price
+  }
+}
+
+package "Services (src/domain/actions.ts → Backend API)" {
+  class RequestMatchingService <<C-12>> {
+    +createRequest(input)
+    +acceptRequest(requestId, agentId)
+    +cancelRequest(requestId, role, actorId)
+  }
+  class QueueStatusService <<C-13>> {
+    +arrive(requestId, agentId, queueNo)
+    +updateQueue(requestId, agentId, patch)
+    +markReady(requestId, agentId)
+    +confirmComplete(requestId, role, actorId)
+    +failRequest(requestId)
+  }
+  class PaymentSettlementService <<C-14>> {
+    -setPayment(requestId, to)
+    +runSettlement(agentId)
+  }
+  class ReviewReportService <<C-16>> {
+    +submitReview(requestId, customerId, rating, tags)
+    +reportRequest(requestId, customerId, reason)
+  }
+  class AdminService <<C-17>> {
+    +resolveDispute(requestId, resolution)
+    +setUserStatus(userId, status)
+  }
+  class NotificationService <<C-15>> {
+    -notify(userId, text, requestId)
+  }
+}
+
+User "1" -- "0..1" AgentProfile
+User "1" -- "*" QueueRequest : customer
+Store "1" -- "*" QueueRequest
+QueueRequest "1" -- "0..1" Match
+User "1" -- "*" Match : agent
+QueueRequest "1" *-- "1..*" StatusLog
+QueueRequest "1" *-- "1" Payment
+QueueRequest "1" -- "0..1" Review
+QueueRequest "1" -- "*" Report
+
+RequestMatchingService ..> Pricing
+RequestMatchingService ..> StateMachine
+QueueStatusService ..> StateMachine
+QueueStatusService ..> PaymentSettlementService
+RequestMatchingService ..> PaymentSettlementService
+ReviewReportService ..> QueueStatusService
+AdminService ..> PaymentSettlementService
+RequestMatchingService ..> NotificationService
+QueueStatusService ..> NotificationService
+ReviewReportService ..> NotificationService
+@enduml

@@ -1,0 +1,96 @@
+@startuml 10_erd
+!include _style.iuml
+title 3.2 Object Model — 엔터티 관계 (ERD)
+hide circle
+skinparam linetype ortho
+entity User {
+  * user_id : string <<PK>>
+  --
+  role : CUSTOMER | AGENT | ADMIN
+  nickname : string
+  contact : string
+  status : ACTIVE | SUSPENDED
+  agent_rating / total_jobs / success_rate
+}
+entity Store {
+  * store_id : string <<PK>>
+  --
+  name, address, district
+  category
+  queue_policy : ALLOWED | NOT_ALLOWED
+  wait_minutes (Mock)
+}
+entity QueueRequest {
+  * request_id : string <<PK>>
+  --
+  no : int
+  customer_id <<FK>>
+  store_id <<FK>>
+  desired_date, desired_time
+  max_hours : 1~4
+  party_size, memo, payment_method
+  reward, fee, total
+  status : RequestStatus
+  queue_start_no, queue_no, eta_at
+  agent_confirmed, customer_confirmed
+  dispute_resolution
+  created_at
+}
+entity Match {
+  * match_id <<PK>>
+  --
+  request_id <<FK, UNIQUE>>
+  agent_id <<FK>>
+  accepted_at
+}
+entity StatusLog {
+  * log_id <<PK>>
+  --
+  request_id <<FK>>
+  status, timestamp, note, actor
+}
+entity Payment {
+  * payment_id <<PK>>
+  --
+  request_id <<FK, UNIQUE>>
+  amount
+  payment_status : PaymentStatus
+  settled : bool
+}
+entity PaymentHistory {
+  * id <<PK>>
+  --
+  payment_id <<FK>>
+  status, timestamp, note
+}
+entity Review {
+  * review_id <<PK>>
+  --
+  request_id <<FK, UNIQUE>>
+  author_id <<FK>> / target_id <<FK>>
+  rating : 1~5, tags
+}
+entity Report {
+  * report_id <<PK>>
+  --
+  request_id <<FK>>
+  author_id <<FK>> / target_id <<FK>>
+  reason
+}
+entity Notice {
+  * id <<PK>>
+  --
+  user_id <<FK>>, request_id <<FK>>
+  text, at
+}
+User ||--o{ QueueRequest : 고객으로 요청
+Store ||--o{ QueueRequest
+QueueRequest ||--o| Match
+User ||--o{ Match : 대행자로 수락
+QueueRequest ||--|{ StatusLog
+QueueRequest ||--|| Payment
+Payment ||--|{ PaymentHistory
+QueueRequest ||--o| Review
+QueueRequest ||--o{ Report
+User ||--o{ Notice
+@enduml

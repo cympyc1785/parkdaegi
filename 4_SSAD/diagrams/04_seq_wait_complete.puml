@@ -1,0 +1,55 @@
+@startuml 04_seq_wait_complete
+!include _style.iuml
+title 2.2 Sequence ② 도착 → 대기 갱신 → 합류 → 완료·결제 확정 (FR-06, FR-07, FR-08)
+actor 대행자 as Ag
+participant "C-02 대행자 웹" as AW
+participant "C-13 대기 상태" as QS
+participant "C-18 도메인 코어" as Core
+participant "C-14 결제·정산" as Pay
+participant "C-15 알림" as Noti
+database "C-20 DB" as DB
+participant "C-01 고객 웹" as CW
+actor 고객 as Cu
+
+Ag -> AW : [현장 도착 인증] 순번 입력
+AW -> QS : POST /requests/{id}/arrive {queueNo}
+QS -> Core : MATCHED → WAITING
+QS -> DB : status, queue_start_no, StatusLog
+QS -> Noti : WAITING
+Noti --> CW : UI-06 전환, 순번 표시
+
+loop 대기 중 (수동 갱신)
+  Ag -> AW : 순번 / 예상 입장 시각 입력
+  AW -> QS : PATCH /requests/{id}/queue
+  QS -> DB : queue_no, eta_at, StatusLog
+  QS -> Noti : 대기 현황 업데이트
+  Noti --> CW : 순번·진행률·예상시각 갱신
+end
+
+Ag -> AW : [합류 준비 완료]
+AW -> QS : POST /requests/{id}/ready
+QS -> Core : WAITING → READY
+QS -> Noti : 입장 임박
+Noti --> CW : READY 배너 "매장으로 이동하세요"
+
+par 양측 완료 확인 (순서 무관)
+  Ag -> AW : [입장 완료 처리]
+  AW -> QS : POST /requests/{id}/confirm {AGENT}
+  QS -> DB : agent_confirmed, StatusLog
+else
+  Cu -> CW : [합류·완료 확인]
+  CW -> QS : POST /requests/{id}/confirm {CUSTOMER}
+  QS -> DB : customer_confirmed, StatusLog
+end
+QS -> Core : 양측 확인 완료 → READY → COMPLETED
+QS -> Pay : capture()  AUTHORIZED → CONFIRMED
+Pay -> DB : Payment(CONFIRMED), 정산 예정
+QS -> Noti : COMPLETED
+Noti --> CW : UI-07 완료 및 리뷰
+Noti --> AW : 정산 예정 반영 (UI-10)
+
+note over QS
+  최대 대행 시간 초과 시 (스케줄러)
+  WAITING/READY → FAILED, Payment → REFUNDED
+end note
+@enduml

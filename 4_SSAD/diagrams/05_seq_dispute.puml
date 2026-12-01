@@ -1,0 +1,37 @@
+@startuml 05_seq_dispute
+!include _style.iuml
+title 2.2 Sequence ③ 신고 → 분쟁 처리 (FR-09, FR-12)
+actor 고객 as Cu
+participant "C-01 고객 웹" as CW
+participant "C-16 리뷰·신고" as RR
+participant "C-13 대기 상태" as QS
+participant "C-14 결제·정산" as Pay
+participant "C-15 알림" as Noti
+database "C-20 DB" as DB
+participant "C-03 관리자 웹" as AdW
+participant "C-17 관리자" as Adm
+actor 관리자 as Ad
+
+Cu -> CW : [신고하기] 사유 선택
+CW -> RR : POST /requests/{id}/reports
+RR -> QS : COMPLETED → DISPUTED
+QS -> Pay : CONFIRMED → ON_HOLD (정산 보류)
+RR -> DB : Report, StatusLog
+RR -> Noti : 관리자·대행자 알림
+Noti --> AdW : 분쟁 대기 +1
+
+Ad -> AdW : 분쟁 관리 → 거래 선택
+AdW -> Adm : GET /requests/{id} (+ StatusLog, 결제 이력)
+Adm --> AdW : 상세
+alt 대행 정상 수행 확인
+  Ad -> AdW : [결제 확정]
+  AdW -> Adm : POST /admin/disputes/{id}/resolve {CONFIRMED}
+  Adm -> Pay : ON_HOLD → CONFIRMED
+else 대행 문제 확인
+  Ad -> AdW : [환불 처리]
+  AdW -> Adm : POST /admin/disputes/{id}/resolve {REFUNDED}
+  Adm -> Pay : ON_HOLD → REFUNDED
+end
+Adm -> DB : dispute_resolution 기록\n(요청 상태는 DISPUTED 유지)
+Adm -> Noti : 고객·대행자에게 처리 결과
+@enduml

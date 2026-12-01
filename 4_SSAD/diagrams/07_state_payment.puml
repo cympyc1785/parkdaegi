@@ -1,0 +1,16 @@
+@startuml 07_state_payment
+!include _style.iuml
+title 2.2 State Diagram — 결제 상태 payment_status (FR-08)
+[*] --> AUTHORIZED : 요청 등록 (승인)
+AUTHORIZED --> CONFIRMED : 요청 COMPLETED (확정)
+AUTHORIZED --> REFUNDED : 요청 CANCELLED / FAILED
+CONFIRMED --> ON_HOLD : 요청 DISPUTED
+ON_HOLD --> CONFIRMED : 관리자 결제 확정
+ON_HOLD --> REFUNDED : 관리자 환불
+CONFIRMED --> [*] : 정산 지급 (settled)
+REFUNDED --> [*]
+note right of CONFIRMED
+  CONFIRMED 인 건만 대행자 정산 대상
+  (정산 예정 → 정산 완료)
+end note
+@enduml
