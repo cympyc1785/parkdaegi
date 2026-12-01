@@ -63,7 +63,7 @@ export const HTML = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
   <div class="en">${TITLE_EN}</div>
   <table>
     <tr><td>과제(서비스)명</td><td>박대기 (ParkDaegi) — 온디맨드 줄서기 대행 플랫폼</td></tr>
-    <tr><td>출원인(안)</td><td>박보건 외 3인 (${tbd('[팀명]')} · 팀장 박보건) — 법인 설립 전 공동 출원</td></tr>
+    <tr><td>출원인(안)</td><td>박보건 외 3인 (팀 박대기 · 팀장 박보건) — 법인 설립 전 공동 출원</td></tr>
     <tr><td>발명자</td><td>박보건(사업기획·발명 구상), 문정민(시스템 구현), 노태준(UI 설계), 권주현(운영 절차·정책 설계) — 실질적 기여자 전원</td></tr>
     <tr><td>출원 형태</td><td>국내 특허출원 (방법 + 시스템 + 기록매체 청구항), 공지예외주장 포함</td></tr>
     <tr><td>기술 분야 (IPC 후보)</td><td>G06Q 50/10 (서비스업), G06Q 10/02 (예약·대기 관리), G06Q 20/40 (결제 승인·확정)</td></tr>
