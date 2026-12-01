@@ -145,7 +145,7 @@ export function Completion({ req }: { req: QueueRequest }) {
               </button>
             )}
             <button className="btn btn-weak btn-block" onClick={() => nav('/community?write=BRAG&store=' + req.store_id)}>
-              💬 커뮤니티에 득템·후기 자랑하기
+              💬 커뮤니티에 방문 인증·후기 남기기
             </button>
             <button className="btn btn-weak btn-block" onClick={() => nav('/c')}>홈으로</button>
           </div>

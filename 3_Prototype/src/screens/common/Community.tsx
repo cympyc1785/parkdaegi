@@ -13,14 +13,14 @@ import { fmtAgo } from '../../lib/format';
 import { run, toast } from '../../lib/toast';
 
 type Kind = Post['kind'];
-const KIND_LABEL: Record<Kind, string> = { REVIEW: '⭐ 이용 후기', BRAG: '🎁 득템 자랑', TIP: '💡 대기 팁' };
+const KIND_LABEL: Record<Kind, string> = { REVIEW: '⭐ 이용 후기', BRAG: '📸 방문 인증', TIP: '💡 대기 팁' };
 const KIND_COLOR: Record<Kind, [string, string]> = { REVIEW: ['#EBF3FF', '#1660C8'], BRAG: ['#FFF0E8', '#D9541E'], TIP: ['#E6F9EE', '#00A443'] };
 type Tab = 'feed' | 'events' | 'invite';
 
 const EVENTS = [
   { icon: '📍', title: '성수 · 홍대 · 강남 오픈 기념', desc: '첫 이용 수수료 0원 — 시범 지역 제휴 매장 한정', period: '~ 2026.12.31' },
   { icon: '🎟', title: '친구 초대 쿠폰', desc: '초대한 친구가 첫 대행을 완료하면 두 사람 모두 ₩3,000 쿠폰', period: '상시' },
-  { icon: '📸', title: '후기 인증 이벤트', desc: '커뮤니티에 이용 후기·득템 자랑을 올리면 매주 10명 추첨 커피 쿠폰', period: '매주 월요일 발표' },
+  { icon: '📸', title: '후기 인증 이벤트', desc: '커뮤니티에 이용 후기·방문 인증을 올리면 매주 10명 추첨 커피 쿠폰', period: '매주 월요일 발표' },
   { icon: '🏅', title: '우수 대행자 리그', desc: '월간 평점·성공률 상위 대행자에게 정산 보너스 5%', period: '대행자 대상 · 매월' },
 ];
 
@@ -60,7 +60,7 @@ export function Community() {
         <div className="col grow scroll" style={{ gap: 18 }}>
           <div>
             <h1 style={{ fontSize: 24 }}>커뮤니티</h1>
-            <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>이용 후기 · 득템 자랑 · 대기 팁을 나누고 이벤트에 참여하세요</div>
+            <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>이용 후기 · 방문 인증 · 대기 팁을 나누고 이벤트에 참여하세요</div>
           </div>
           <div className="row" style={{ gap: 6 }}>
             {([['feed', '피드'], ['events', '이벤트'], ['invite', '친구 초대']] as [Tab, string][]).map(([t, l]) => (
@@ -85,7 +85,7 @@ export function Community() {
                   maxLength={300}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
-                  placeholder={kind === 'TIP' ? '대기 시간대, 합류 요령 등 다른 사람에게 도움이 될 팁을 적어주세요' : kind === 'BRAG' ? '득템 인증! 무엇을 얻었는지 자랑해 주세요' : '대행 이용 경험을 들려주세요'}
+                  placeholder={kind === 'TIP' ? '대기 시간대, 합류 요령 등 다른 사람에게 도움이 될 팁을 적어주세요' : kind === 'BRAG' ? '방문 인증! 대행으로 다녀온 매장 이야기를 남겨 주세요' : '대행 이용 경험을 들려주세요'}
                 />
                 <div className="between">
                   <span className="xs muted">{text.length}/300 · 사진 첨부 <Mock /></span>

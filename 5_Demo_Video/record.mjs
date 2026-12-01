@@ -479,7 +479,7 @@ async function runV2() {
   await point(C, { text: '대행자에게 다시 요청' }, '같은 대행자에게 다시 요청', 1600);
   await pause(900);
   await cap('S7', 1);
-  await tap(C, { text: '커뮤니티에 득템' }, '커뮤니티에 자랑하기', 700);
+  await tap(C, { text: '커뮤니티에 방문 인증' }, '커뮤니티에 방문 인증', 700);
   await pause(1100);
   await C.fill('textarea', '성수 베이글 오픈런 대행 성공! 입장 직전에 합류해서 바로 들어갔어요 🥯');
   await pause(900);
@@ -603,7 +603,7 @@ async function runV3() {
   await scene('S6');
   await cap('S6', 0);
   await point(C, { text: '대행자에게 다시 요청' }, '같은 대행자에게 다시 요청', 1100);
-  await tap(C, { text: '커뮤니티에 득템' }, '커뮤니티에 자랑하기', 500);
+  await tap(C, { text: '커뮤니티에 방문 인증' }, '커뮤니티에 방문 인증', 500);
   await pause(800);
   await C.fill('textarea', '성수 베이글 오픈런 대행 성공! 입장 직전에 합류해서 바로 들어갔어요 🥯');
   await pause(600);

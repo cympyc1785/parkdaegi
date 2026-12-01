@@ -158,7 +158,7 @@ export interface Notice {
   at: number;
 }
 
-/** 커뮤니티 게시글 — 웨이팅 후기·자랑·팁 (피드백 대응 D) */
+/** 커뮤니티 게시글 — 웨이팅 후기·방문 인증·팁 (피드백 대응 D) */
 export interface Post {
   post_id: string;
   author_id: string;

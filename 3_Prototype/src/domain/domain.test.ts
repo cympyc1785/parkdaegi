@@ -204,7 +204,7 @@ describe('피드백 대응 (SSRD v0.5)', () => {
     const db = createSeed(T);
     expect(() => createPost(db, 'c1', { kind: 'BRAG', text: '짧음' }, T)).toThrow(/5~300자/);
     expect(() => createPost(db, 'admin', { kind: 'TIP', text: '관리자는 쓸 수 없음' }, T)).toThrow(DomainError);
-    const p = createPost(db, 'c1', { kind: 'BRAG', storeId: 's7', text: '한정판 득템했어요!' }, T);
+    const p = createPost(db, 'c1', { kind: 'BRAG', storeId: 's7', text: '한정판 팝업 방문 인증합니다!' }, T);
     toggleLike(db, p.post_id, 'c2');
     expect(db.posts.find((x) => x.post_id === p.post_id)!.likes).toEqual(['c2']);
     toggleLike(db, p.post_id, 'c2');

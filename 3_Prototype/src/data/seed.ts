@@ -5,7 +5,7 @@ import type { DB, Payment, PaymentStatus, Post, QueueRequest, RequestStatus, Sto
 // Mock 초기 데이터. 화면 간 수치 불일치를 막기 위해 통계는 화면에서 이 데이터로부터 계산한다.
 // 데모 계정: 고객 customer@parkdaegi.kr / 대행자 agent@parkdaegi.kr / 관리자 admin@parkdaegi.kr (비밀번호 아무 값)
 
-export const DB_VERSION = 4; // v2: 매장 데이터 교체 · v3: 단가 ₩10,000, 성심당 · v4: 피드백 대응(매장 정책 4단계·서비스 권역, 대행자 인증, 현장 분쟁 신고, 커뮤니티)
+export const DB_VERSION = 5; // v2: 매장 데이터 교체 · v3: 단가 ₩10,000, 성심당 · v4: 피드백 대응(매장 정책 4단계·서비스 권역, 대행자 인증, 현장 분쟁 신고, 커뮤니티) · v5: 커뮤니티 "득템 자랑" → "방문 인증"
 
 export const DEMO_ACCOUNTS = {
   CUSTOMER: 'customer@parkdaegi.kr',
@@ -123,7 +123,7 @@ const LOG_NOTES: Record<RequestStatus, string> = {
 };
 
 const POSTS: (Omit<Post, 'created_at' | 'likes'> & { ago: number; likes: number })[] = [
-  { post_id: 'po1', author_id: 'c2', kind: 'BRAG', store_id: 's7', text: '한정판 피규어 3시간 대기였는데 대행 덕분에 카페에서 기다리다 입장 직전에 합류했어요. 득템 인증합니다 🎁', ago: 3 * 60 * 60_000, likes: 3 },
+  { post_id: 'po1', author_id: 'c2', kind: 'BRAG', store_id: 's7', text: '한정판 피규어 3시간 대기였는데 대행 덕분에 카페에서 기다리다 입장 직전에 합류했어요. 방문 인증합니다 📸', ago: 3 * 60 * 60_000, likes: 3 },
   { post_id: 'po2', author_id: 'c3', kind: 'REVIEW', store_id: 's8', text: '소아과 오픈런, 아이 데리고 1시간 넘게 서 있을 필요가 없었어요. 접수는 제가 직접 해야 한다는 안내가 미리 있어서 좋았습니다.', ago: 26 * 60 * 60_000, likes: 5 },
   { post_id: 'po3', author_id: 'a1', kind: 'TIP', store_id: 's1', text: '[대행자 팁] 성수 베이글은 10시 전후가 제일 길어요. 9시 반 요청이면 합류 알림이 10시 20분쯤 갑니다.', ago: 2 * 24 * 60 * 60_000, likes: 4 },
   { post_id: 'po4', author_id: 'c4', kind: 'REVIEW', store_id: 's9', text: '라멘 웨이팅 70분… 대행자님이 순번을 계속 업데이트해 주셔서 근처 소품샵 구경하다 딱 맞춰 들어갔어요.', ago: 3 * 24 * 60 * 60_000, likes: 2 },
