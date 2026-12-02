@@ -1,7 +1,7 @@
 {
   "_comment": "IR 발표 영상(시연 포함, 4분 이내) 슬라이드 원본. node ir_build.mjs 로 슬라이드 이미지·PDF·TTS·최종 영상을 다시 만든다. [가정] 표시는 예시 수치이므로 조사·결정 후 교체. say = 내레이션 문장(1개 = 자막 1줄 = TTS 1개).",
   "meta": {
-    "team": "팀 박대기 · 대표 박보건",
+    "team": "팀 박대기 · 박보건(팀장) · 문정민 · 노태준 · 권주현",
     "demo_url": "https://parkdaegi.pages.dev",
     "survey_url": "https://docs.google.com/forms/d/e/1FAIpQLScWMUVm6zUge1mhgDZOk0juw1E8-wT4VE1yRTMdjZFOXrYMzQ/viewform?usp=dialog"
   },

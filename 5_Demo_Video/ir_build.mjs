@@ -235,7 +235,7 @@ if (PDF_ONLY) {
 // ───────── 2) 문장별 TTS → 슬라이드 구간 영상 ─────────
 const ff = (args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args]);
 const dur = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).trim());
-const ENC = ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2'];
+const ENC = ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2'];
 const parts = [];
 const script = [];
 let clock = 0;
@@ -244,7 +244,8 @@ for (const s of SRC.slides) {
     const src = join(here, s.file);
     if (!existsSync(src)) throw new Error(`시연 영상이 없습니다: ${s.file} (VERSION=v3 npm run record 먼저)`);
     const out = join(SEG, `${s.id}.mp4`);
-    ff(['-i', src, '-vf', `scale=${W}:${H},fps=30,format=yuv420p`, ...ENC, out]);
+    // 시연 영상은 JPEG(풀 레인지, yuvj420p) 프레임으로 만들어져 슬라이드 구간과 색 범위가 다름 → 일반 범위(tv)로 맞춰야 일부 플레이어에서 멈춤·검은 화면이 생기지 않음
+    ff(['-i', src, '-vf', `scale=${W}:${H}:out_range=tv,fps=30,format=yuv420p`, ...ENC, out]);
     const d = dur(out);
     script.push(`| ${fmt(clock)} – ${fmt(clock + d)} | 시연 (${s.file}) | 시연 영상 내레이션 — 대본_v3.md 참고 |`);
     clock += d;
